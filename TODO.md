@@ -19,7 +19,7 @@ native FFI via Affix. This is a testbed for cooperative fibers via Acme::Paratax
   - [ ] Live drag tracking (`on_slide` for live updates vs `on_change` for final commit)
   - [ ] Step increment snapping
 - [x] `Checkbox` / `ToggleSwitch` (Toggle boxes with `on_toggle` event)
-- [x] `RadioGroup` / `Radio` (Exclusive selection with `WS_GROUP`)
+- [x] `RadioGroup` / `Radio` (Exclusive selection, `first` marks the group start)
 - [x] `MultilineText` (Wrapping/scrollable text area)
 - [x] `ComboBox` (Editable/dropdown selection with `options`)
   - [x] Core functionality
@@ -51,14 +51,20 @@ native FFI via Affix. This is a testbed for cooperative fibers via Acme::Paratax
   - [ ] Absolute pixel width/height for sidebars (e.g. `sidebar_width => 250`)
   - [ ] Double-click splitter handle to reset split ratio to default (e.g. `0.5`)
   - [ ] Multi-pane nested split layout propagation
+  - [ ] Smoother drag: batch child moves with `DeferWindowPos`, avoid intermediate synchronous repaints
 - [x] `ListView` (Multi-column native data table with sorting, multi-select, cell widgets, virtual rows, and in-place editing)
+- [x] `Canvas` (Raw 2D drawing surface; `on_draw` callback)
+  - [x] Portable pointer events (`on_pointer_down`/`move`/`up`, surface-local coordinates)
+- [x] `StatusText` (Subtle footer/hint text)
+- [x] `Overlay` (Stack children on top of previous; e.g. badge on image)
+- [x] `Calendar` (Composed month grid built from Row/Button/Text/Spacer)
+- [x] `Separator` (Horizontal/vertical etched rule)
 - [ ] `ToggleButton` (Sticky push style, `checked` state)
 - [ ] `LinkButton` (Hyperlink styling, `on_click`)
 - [ ] `Image` (Loads/displays static raster from data or path)
-- [ ] `Canvas` (Raw 2D drawing surface; `on_draw` callback)
+- [ ] `SearchInput` (Search field with clear affordance and `on_search`)
 - [ ] `Spinner` (Activity indicator, no value)
-- [ ] `StatusText` (Subtle footer/hint text)
-- [ ] `Overlay` (Stack children on top of previous; e.g. badge on image)
+- [ ] `StatusBar` (Multi-panel footer bar)
 - [ ] `TreeView` (Hierarchical tree data; `nodes =>`, `on_select`)
 - [ ] `Toolbar` (Row of icon/text actions)
 - [x] `Menu` / `MenuBar` (Application-level menus, accelerators, context menus)
@@ -66,7 +72,46 @@ native FFI via Affix. This is a testbed for cooperative fibers via Acme::Paratax
 - [x] `FileSaveDialog` (`GetSaveFileNameW` as Elm `Cmd`)
 - [x] `MessageBox` (`MessageBoxW` as Elm `Cmd`)
 - [ ] `PromptDialog` (Ask for a string value)
-- [ ] `ColorPicker`
+- [ ] `ColorPicker` / `ColorButton`
+
+## Drawing (`Uji::Draw`)
+
+Portable vocabulary defined in `lib/Uji/Draw.pm`; backends implement the `_...` contract.
+
+- [x] `clear`, `line`, `rect`, `fill_rect`
+- [x] `ellipse`, `fill_ellipse`, `arc`, `fill_pie`
+- [x] `polyline`, `polygon`, `fill_polygon`
+- [x] `rounded_rect`, `fill_rounded_rect`
+- [x] `text`, `measure_text` (font, size, bold/italic/underline, align)
+- [x] `image`, `image_size` (file path and `data:image/...;base64,` URI)
+- [x] `fill_linear_gradient` (two colours + angle)
+- [x] `save`, `restore`, `translate`, `rotate`, `scale`
+- [x] `alpha` state and `#RGB`/`#RRGGBB` colour parsing
+- [ ] `gradient` radial / path brush variants
+- [ ] `draw_path` for user-supplied path objects
+- [ ] Line cap / join styles, dash patterns
+- [ ] Clipping regions (`clip_rect` / `clip_path`)
+- [ ] `measure_text` wrapping / multi-line layout options
+
+### Backends
+
+- [x] `Uji::Draw::Win32` (GDI+)
+- [ ] `Uji::Draw::GTK4` (Cairo)
+- [ ] `Uji::Draw::Cocoa` (Quartz / Core Graphics)
+
+## Generic API
+
+Keep node descriptors behavioural; native concepts belong in drivers only.
+
+- [x] Platform driver registry in `Uji::Driver` with correct `Uji::Driver::Cocoa` class name
+- [x] Platform-neutral drawing vocabulary (no GDI+/Cairo/Quartz concepts exposed)
+- [x] `Radio::is_group_start` behavioural alias for `first`
+- [x] `ListView` behavioural aliases (`virtual_rows`, `row_checkboxes`, `can_reorder_columns`, `can_select_multiple`)
+- [x] Accept generic constructor aliases: `group_start`, `virtual_rows`, `row_checkboxes`, `can_reorder_columns`, `can_select_multiple`
+- [ ] Audit remaining node fields and POD for native-style names (`WS_*`, `LVS_*`, `HWND`)
+- [ ] Define `TreeView`/`Toolbar` node APIs in behavioural terms (no native flag arguments)
+- [ ] Introduce a driver capability interface so `ListView.virtual` need not imply an owner-data native mode
+- [ ] Document required vs optional driver capabilities per node type
 
 ## Platform Drivers
 
@@ -80,14 +125,53 @@ native FFI via Affix. This is a testbed for cooperative fibers via Acme::Paratax
 - [x] Standard system font application (`DEFAULT_GUI_FONT` via `WM_SETFONT`)
 - [x] Window resize handling (`WM_SIZE` -> re-layout pass)
 - [x] Native menus, context menus, and system dialogs
+- [x] GDI+ canvas painting and the expanded `Uji::Draw` backend
+- [x] Initial window auto-grow to intrinsic content size
+- [x] Modal pumping keeps subscriptions and repaints alive during dialogs/drags
+- [ ] Native implementations for the remaining widgets in the list above
+- [ ] Smoother splitter drag (see `SplitView` above)
+- [ ] DPI scaling polish and dark mode auto-detection
+- [ ] Prompt / color dialogs with the modal pump
 
 ### Linux (GTK4)
 
+- [ ] Driver skeleton: `init`, `poll_events`, `mount`, `set_prop`, `move_widget`, `destroy_widget`
+- [ ] Affix bindings for `libgtk-4` / `libglib-2.0` and a GObject signal bridge
+- [ ] Top-level window, event loop, and resize/focus/close subscription routing
+- [ ] Intrinsic text measurement (`measure_text`) for layout
+- [ ] Mount all widget types listed above
+- [ ] `Uji::Draw::GTK4` (Cairo) backend
+- [ ] Native menus, context menus, and file/message dialogs
+- [ ] DPI and theme/dark-mode detection
+
 ### macOS (Cocoa)
+
+- [ ] Driver skeleton: `init`, `poll_events`, `mount`, `set_prop`, `move_widget`, `destroy_widget`
+- [ ] Affix bindings for `libobjc` and an Objective-C message-send bridge
+- [ ] `NSApplication`, window, event loop, and subscription routing
+- [ ] Intrinsic text measurement (`measure_text`) for layout
+- [ ] Mount all widget types listed above
+- [ ] `Uji::Draw::Cocoa` (Quartz) backend
+- [ ] Native menus, context menus, and file/message dialogs
+- [ ] DPI (Retina) and dark-mode detection
 
 ### Terminal (Cancer)
 
+- [ ] Design a tty backend and decide which widgets can be represented
+
+## Tests & Documentation
+
+- [ ] Focused regressions: HASH menu `on_click`, empty-label checkbox sizing, constrained flex, initial auto-grow
+- [x] Headless tests for the full `Uji::Draw` vocabulary and colour/alpha parsing
+- [x] Win32 smoke test exercising every `Uji::Draw::Win32` primitive on a canvas
+- [x] Driver factory tests for platform detection / `driver_for`
+- [ ] POD for `Uji::Draw` primitives and backend contract
+- [x] Drawing demo (`eg/paint.pl`): tools, palette, widths, undo/clear, live repaint
+- [ ] Examples for the remaining widgets
+
 ## Polish & Packaging
 
-- [ ] Standard system font scaling & DPI awareness
+- [x] Standard system font scaling & DPI awareness (Win32)
 - [ ] Dark Mode auto-detection
+- [ ] Accessibility / keyboard navigation audit
+- [ ] Packaging metadata for optional platform libraries

@@ -2,6 +2,46 @@ use v5.40;
 use experimental 'class';
 class Uji::Reconciler v0.0.1 {    # VDOM diffing and patching engine
 
+    # Reconcile a list of top-level windows. Windows are matched by id first, then positionally so
+    # auto-generated ids (which change every render) do not cause a destroy/recreate storm.
+    method patch_windows ( $old_vtrees, $new_vtrees, $driver ) {
+        my @old = @$old_vtrees;
+        my @paired;
+        for my $new_vtree (@$new_vtrees) {
+            my $old_idx;
+            for my $i ( 0 .. $#old ) {
+                next if $paired[$i];
+                if ( $old[$i]->id eq $new_vtree->id ) {
+                    $old_idx = $i;
+                    last;
+                }
+            }
+            unless ( defined $old_idx ) {
+                for my $i ( 0 .. $#old ) {
+                    next if $paired[$i];
+                    $old_idx = $i;
+                    last;
+                }
+            }
+            if ( defined $old_idx ) {
+                $paired[$old_idx] = 1;
+                $self->patch( $old[$old_idx], $new_vtree, $driver, $new_vtree );
+            }
+            else {
+                $driver->mount($new_vtree);
+                $driver->mount_children($new_vtree);
+            }
+        }
+        for my $i ( 0 .. $#old ) {
+            next                         if $paired[$i];
+            $driver->unmount( $old[$i] ) if $driver->can('unmount');
+        }
+    }
+
+    method _calendar_key ($node) {
+        return join "\0", ( $node->month // '' ), ( $node->value // '' ), ( $node->min // '' ), ( $node->max // '' );
+    }
+
     # Options are rebuilt as fresh arrayrefs on every render, so compare their contents rather
     # than their identity. Used for combo/list boxes, whose option lists are native state.
     method _options_changed ( $old, $new ) {
@@ -32,6 +72,28 @@ class Uji::Reconciler v0.0.1 {    # VDOM diffing and patching engine
         }
         $new_node->set_id( $old_node->id );
         $driver->update_registry($new_node);
+
+        # Calendar is a composed widget: rebuild its row children when the displayed
+        # month, selection or bounds change. Children are synthetic native windows so
+        # they cannot be patched in place.
+        if ( $old_node->type eq 'calendar' && $new_node->type eq 'calendar' &&
+            $self->_calendar_key($old_node) ne $self->_calendar_key($new_node) ) {
+            $self->_destroy_subtree( $_, $driver ) for @{ $old_node->children };
+            for my $row ( @{ $new_node->children } ) {
+                $driver->mount_widget( $row, $new_node->id );
+            }
+            return;
+        }
+
+        # Mount-only props require native control recreation (e.g. styles baked in at CreateWindowEx)
+        if ( $old_node->can('_mount_only_props') ) {
+            for my $prop ( @{ $old_node->_mount_only_props } ) {
+                if ( ( $old_node->$prop // '' ) ne ( $new_node->$prop // '' ) ) {
+                    $driver->recreate_node( $old_node->id, $new_node ) if $driver->can('recreate_node');
+                    last;
+                }
+            }
+        }
 
         # Check options before value/selection: repopulating a combo/list resets the native
         # selection, so the value diff that follows re-applies the model's choice.
@@ -192,6 +254,23 @@ class Uji::Reconciler v0.0.1 {    # VDOM diffing and patching engine
             }
         }
 
+        # Canvas: repaint when the callback or the redraw counter changes
+        if ( $new_node->type eq 'canvas' ) {
+            if ( ( $old_node->on_draw // '' ) ne ( $new_node->on_draw // '' ) ) {
+                $driver->set_prop( $new_node->id, 'on_draw', $new_node->on_draw ) if $driver->can('set_prop');
+            }
+            if ( ( $old_node->redraw // 0 ) != ( $new_node->redraw // 0 ) ) {
+                $driver->set_prop( $new_node->id, 'redraw', $new_node->redraw );
+            }
+        }
+
+        # Menu bar descriptor tree (Window)
+        if ( $old_node->can('menu_bar') && $new_node->can('menu_bar') ) {
+            if ( $self->_menu_key( $old_node->menu_bar ) ne $self->_menu_key( $new_node->menu_bar ) ) {
+                $driver->set_prop( $new_node->id, 'menu_bar', $new_node->menu_bar );
+            }
+        }
+
         # Check ListView columns vs rows
         if ( $new_node->type eq 'list_view' ) {
             if ( $self->_list_view_columns_changed( $old_node, $new_node ) ) {
@@ -223,6 +302,18 @@ class Uji::Reconciler v0.0.1 {    # VDOM diffing and patching engine
             }
         }
 
+        # Appearance props shared by every control
+        for my $p (qw[ color background ]) {
+            if ( $old_node->can($p) && ( $old_node->$p // '' ) ne ( $new_node->$p // '' ) ) {
+                $driver->set_prop( $new_node->id, $p, $new_node->$p );
+            }
+        }
+        for my $p (qw[ font font_size ]) {
+            if ( $old_node->can($p) && ( $old_node->$p // '' ) ne ( $new_node->$p // '' ) ) {
+                $driver->set_prop( $new_node->id, $p, $new_node->$p );
+            }
+        }
+
         # Check Bounds (skip window its size is managed by the OS)
         if ( $old_node->type ne 'window' ) {
             if ( $old_node->bx != $new_node->bx ||
@@ -235,6 +326,15 @@ class Uji::Reconciler v0.0.1 {    # VDOM diffing and patching engine
 
         # Reconcile child collection passing the current container id
         $self->_patch_children( $old_node, $new_node, $driver );
+
+        # Overlay layers are native sibling windows; raise the full stack after patching
+        if ( $new_node->type eq 'overlay' && $driver->can('_apply_overlay') ) {
+            $driver->_apply_overlay($new_node);
+        }
+        if ( $new_node->type eq 'scroll_view' && $driver->can('_place_scrollbars') ) {
+            $driver->_place_scrollbars( $new_node->id );
+            $driver->_apply_scroll( $new_node->id ) if $driver->can('_apply_scroll');
+        }
 
         # RadioGroup selection: diff AFTER the child loop so the radio children carry their
         # transferred IDs and set_prop can route BM_SETCHECK updates to them.
@@ -349,6 +449,27 @@ class Uji::Reconciler v0.0.1 {    # VDOM diffing and patching engine
             }
         }
         return 0;
+    }
+
+    method _menu_key ($mb) {
+        my $s = '';
+        my $walk;
+        $walk = sub {
+            for my $it ( @{ $_[0] // [] } ) {
+                $s
+                    .= '(' .
+                    ( $it->{label} // '' ) . '|' .
+                    ( $it->{id}    // '' ) .
+                    ( $it->{separator}       ? '|s'                             : '' ) .
+                    ( $it->{checked}         ? '|c'                             : '' ) .
+                    ( defined $it->{enabled} ? ( $it->{enabled} ? '|e' : '|d' ) : '' ) .
+                    ( $it->{shortcut}        // '' );
+                $walk->( $it->{children} ) if $it->{children};
+                $s .= ')';
+            }
+        };
+        $walk->( $mb && $mb->can('items') ? $mb->items : [] );
+        return $s;
     }
 };
 1;

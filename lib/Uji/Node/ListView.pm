@@ -12,18 +12,30 @@ class Uji::Node::ListView v0.0.1 : isa(Uji::Node) {
     field $sort_column    : param : reader = undef; # column id currently sorted by
     field $sort_direction : param : reader = 'asc'; # 'asc' or 'desc'
     field $multiselect    : param : reader = 0;     # 0 = single-select, 1 = multi-select
-    field $checkboxes     : param : reader = 0;     # enable native row checkboxes
-    field $context_menu   : param : reader = undef; # menu(...) or sub ($indices, $rows) { menu(...) }
+    field $checkboxes     : param : reader = 0;     # show a check box in each row
     field $gridlines      : param : reader = 1;
     field $full_row_select : param : reader = 1;
     field $column_reorder  : param : reader = 1;
     field $scroll_to_row   : param : reader = -1;    # integer row index to jump to
 
     # Virtual Mode & In-Place Editing
-    field $virtual   : param : reader = 0;           # 1 = LVS_OWNERDATA virtualized rows
+    field $virtual   : param : reader = 0;           # 1 = rows are supplied on demand via on_row
     field $row_count : param : reader = undef;       # total virtual rows count (defaults to scalar(@$rows))
     field $on_row    : param : reader = undef;       # sub ($row_idx) -> returns row hashref or arrayref on demand
     field $on_edit   : param : reader = undef;       # sub ($row_idx, $col_id, $new_text) on commit
+
+    # Portable constructor aliases. They mean the same thing as the original
+    # fields but describe behaviour rather than a native control feature.
+    field $virtual_rows       : param = 0;
+    field $row_checkboxes     : param = 0;
+    field $can_reorder_columns : param = undef;
+    field $can_select_multiple : param = undef;
+    ADJUST {
+        $virtual        = 1 if $virtual_rows;
+        $checkboxes     = 1 if $row_checkboxes;
+        $column_reorder = $can_reorder_columns ? 1 : 0 if defined $can_reorder_columns;
+        $multiselect    = $can_select_multiple ? 1 : 0 if defined $can_select_multiple;
+    }
 
     # VDOM nodes are snapshots: shallow clone rows/columns so in-place mutations don't hide diffs
     ADJUST {
@@ -37,6 +49,12 @@ class Uji::Node::ListView v0.0.1 : isa(Uji::Node) {
         return $row_count if defined $row_count;
         return scalar(@$rows);
     }
+
+    # Platform-neutral aliases for behaviour that drivers implement differently.
+    method virtual_rows ()   { $virtual }
+    method row_checkboxes () { $checkboxes }
+    method can_reorder_columns () { $column_reorder }
+    method can_select_multiple () { $multiselect }
     sub _type {'list_view'}
 };
 1;

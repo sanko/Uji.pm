@@ -1,21 +1,29 @@
 use v5.40;
 use experimental 'class';
-class Uji::Driver v0.0.1 {    # Base class/factory for OS detection
+class Uji::Driver v0.0.1 {    # Base class and platform driver factory
     field $on_resize : reader(_get_resize_handler) = undef;
 
-    sub detect () {
-        if ( $^O eq 'MSWin32' ) {
-            require Uji::Driver::Win32;
-            return Uji::Driver::Win32->new();
-        }
-        if ( $^O eq 'darwin' ) {
-            require Uji::Driver::macOS;
-            return Uji::Driver::macOS->new();
-        }
-        require Uji::Driver::GTK4;
-        return Uji::Driver::GTK4->new();
-        die 'Unsupported platform: ' . $^O;
+    # Platform-neutral mapping. Adding a new OS is a table entry, not a new
+    # branch in detect(). Unknown platforms fall back to the GTK4 driver.
+    my %DRIVER_FOR = (
+        MSWin32 => 'Uji::Driver::Win32',
+        darwin  => 'Uji::Driver::Cocoa',
+        linux   => 'Uji::Driver::GTK4',
+        freebsd => 'Uji::Driver::GTK4',
+    );
+
+    sub driver_for ($os = $^O) {
+        return $DRIVER_FOR{$os} // 'Uji::Driver::GTK4';
     }
+
+    sub detect () {
+        my $class = driver_for();
+        my $file  = $class;
+        $file =~ s{::}{/}g;
+        require "$file.pm";
+        return $class->new;
+    }
+
     method init ($channel) {...}
     method poll_events ()  {...}
     method mount              ($vtree)                            {...}

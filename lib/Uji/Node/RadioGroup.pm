@@ -12,7 +12,7 @@ class Uji::Node::RadioGroup v0.0.1 : isa(Uji::Node) {
     sub _type {'radio_group'}
 
     # Build the radio button children once per instance. The reconciler diffs children by index
-    # and transfers IDs (patch -> set_id), so caching here keeps HWNDs stable across re-renders.
+    # and transfers IDs (patch -> set_id), so caching here keeps native controls stable across re-renders.
     method children () {
         return $_kids if $_kids;
         my $first = 1;

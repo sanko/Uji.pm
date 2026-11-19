@@ -36,20 +36,19 @@ my $subscriptions = sub ($model) {
     return every( 1000, sub { { type => 'TICK' } }, key => 'fake_process_activity_timer' );
 };
 my $init = sub () {
-    my @initial_processes = (
-        { pid => '1048', name => 'perl.exe',         cpu => 14.2, mem => 48.2,  status => 'Running',   checked => 1 },
-        { pid => '2104', name => 'chrome.exe',       cpu => 28.5, mem => 342.1, status => 'Running',   checked => 1 },
-        { pid => '3840', name => 'code.exe',         cpu => 4.1,  mem => 215.8, status => 'Running',   checked => 0 },
-        { pid => '4192', name => 'explorer.exe',     cpu => 0.8,  mem => 94.5,  status => 'Running',   checked => 0 },
-        { pid => '5216', name => 'discord.exe',      cpu => 0,    mem => 138.0, status => 'Idle',      checked => 0 },
-        { pid => '6844', name => 'spotify.exe',      cpu => 2.0,  mem => 112.4, status => 'Running',   checked => 0 },
-        { pid => '7412', name => 'terminal.exe',     cpu => 0.1,  mem => 32.6,  status => 'Running',   checked => 1 },
-        { pid => '8920', name => 'postgres.exe',     cpu => 3.4,  mem => 82.1,  status => 'Running',   checked => 1 },
-        { pid => '9100', name => 'sublime_text.exe', cpu => 0.0,  mem => 44.0,  status => 'Suspended', checked => 0 }
-    );
     return (
-        {   search_query   => '',
-            processes      => \@initial_processes,
+        {   search_query => '',
+            processes    => [
+                { pid => '1048', name => 'perl.exe',         cpu => 14.2, mem => 48.2,  status => 'Running',   checked => 1 },
+                { pid => '2104', name => 'chrome.exe',       cpu => 28.5, mem => 342.1, status => 'Running',   checked => 1 },
+                { pid => '3840', name => 'code.exe',         cpu => 4.1,  mem => 215.8, status => 'Running',   checked => 0 },
+                { pid => '4192', name => 'explorer.exe',     cpu => 0.8,  mem => 94.5,  status => 'Running',   checked => 0 },
+                { pid => '5216', name => 'discord.exe',      cpu => 0,    mem => 138.0, status => 'Idle',      checked => 0 },
+                { pid => '6844', name => 'spotify.exe',      cpu => 2.0,  mem => 112.4, status => 'Running',   checked => 0 },
+                { pid => '7412', name => 'terminal.exe',     cpu => 0.1,  mem => 32.6,  status => 'Running',   checked => 1 },
+                { pid => '8920', name => 'postgres.exe',     cpu => 3.4,  mem => 82.1,  status => 'Running',   checked => 1 },
+                { pid => '9100', name => 'sublime_text.exe', cpu => 0.0,  mem => 44.0,  status => 'Suspended', checked => 0 }
+            ],
             selected_pids  => [],
             sort_column    => 'cpu',
             sort_direction => 'desc',
