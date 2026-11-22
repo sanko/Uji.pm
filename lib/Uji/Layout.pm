@@ -5,15 +5,15 @@ class Uji::Layout v0.0.1 {
 
     # Checks whether a node is a structural container
     method _is_container ($type) {
-        return $type eq 'column' ||
-            $type eq 'row' ||
-            $type eq 'group_box' ||
+        return $type eq 'column'   ||
+            $type eq 'row'         ||
+            $type eq 'group_box'   ||
             $type eq 'scroll_view' ||
-            $type eq 'split_view' ||
-            $type eq 'tab_panel' ||
-            $type eq 'tree_view' ||
-            $type eq 'list_view' ||
-            $type eq 'calendar' ||
+            $type eq 'split_view'  ||
+            $type eq 'tab_panel'   ||
+            $type eq 'tree_view'   ||
+            $type eq 'list_view'   ||
+            $type eq 'calendar'    ||
             $type eq 'overlay';
     }
 
@@ -30,9 +30,9 @@ class Uji::Layout v0.0.1 {
     }
 
     # Alignment for one axis, falling back to the legacy single-axis align_self override
-    method _align ($node, $axis) {
+    method _align ( $node, $axis ) {
         my $p = $node->align_policy($axis);
-        return $p if defined $p;
+        return $p                if defined $p;
         return $node->align_self if defined $node->align_self;
         return undef;
     }
@@ -68,22 +68,18 @@ class Uji::Layout v0.0.1 {
     # Natural (content) size of a node measured through the driver
     method _intrinsic ($node) {
         my $t = $node->type;
-
         if ( $t eq 'spacer' ) {
             my $w = $node->w || $node->min_w || ( $node->flex > 0 ? 20 : 0 );
             my $h = $node->h || $node->min_h || 0;
             return ( $w, $h );
         }
-
         if ( $t eq 'separator' ) {
             my $vert = ( $node->can('orientation') ? ( $node->orientation // 'horizontal' ) : 'horizontal' ) eq 'vertical';
             return $vert ? ( 3, 0 ) : ( 0, 3 );
         }
-
         if ( $t eq 'canvas' ) {
             return ( $node->w || 200, $node->h || 100 );
         }
-
         if ( $t eq 'overlay' ) {
             my $children = $self->_children_of($node);
             my $pad      = $node->can('padding') ? $node->padding : 0;
@@ -95,7 +91,6 @@ class Uji::Layout v0.0.1 {
             }
             return ( $max_w + ( $pad * 2 ), $max_h + ( $pad * 2 ) );
         }
-
         if ( $t eq 'scroll_view' ) {
             my $children = $self->_children_of($node);
             my $child    = @$children ? $children->[0] : undef;
@@ -103,7 +98,6 @@ class Uji::Layout v0.0.1 {
             my ( $nw, $nh ) = $self->_natural($child);
             return ( $node->w || $nw, $node->h || $nh );
         }
-
         if ( $t eq 'split_view' ) {
             my $children = $self->_children_of($node);
             return ( 100, 100 ) unless @$children;
@@ -112,12 +106,11 @@ class Uji::Layout v0.0.1 {
             my ( $w, $h ) = ( 0, 0 );
             for my $child (@$children) {
                 my ( $cw, $ch ) = $self->_natural($child);
-                if ($vertical) { $h += $ch; $w = $cw if $cw > $w; }
-                else           { $w += $cw; $h = $ch if $ch > $h; }
+                if   ($vertical) { $h += $ch; $w = $cw if $cw > $w; }
+                else             { $w += $cw; $h = $ch if $ch > $h; }
             }
             return $vertical ? ( $w, $h + $bar ) : ( $w + $bar, $h );
         }
-
         if ( $t eq 'tab_panel' ) {
             my $pad   = $node->can('padding') ? $node->padding : 10;
             my $hdr_h = 32;
@@ -132,7 +125,7 @@ class Uji::Layout v0.0.1 {
             }
             elsif ( $node->can('panels') ) {
                 for my $p ( @{ $node->panels // [] } ) {
-                    my $child = ref $p eq 'HASH' ? $p->{child} : $p->[1];
+                    my $child = ref $p eq 'HASH' ? $p->{child}                          : $p->[1];
                     my $label = ref $p eq 'HASH' ? ( $p->{title} // $p->{label} // '' ) : ( $p->[0] // '' );
                     push @labels, $label;
                     if ($child) {
@@ -151,12 +144,11 @@ class Uji::Layout v0.0.1 {
             my $h = $ch + $hdr_h + ( $pad * 2 );
             return ( $w, $h );
         }
-
         if ( $t eq 'group_box' ) {
             my $children = $self->_children_of($node);
-            my $pad      = $node->can('padding') ? $node->padding : 0;
-            my $spc      = $node->can('spacing') ? $node->spacing : 0;
-            my $label    = $node->can('label') ? ( $node->label // '' ) : '';
+            my $pad      = $node->can('padding') ? $node->padding         : 0;
+            my $spc      = $node->can('spacing') ? $node->spacing         : 0;
+            my $label    = $node->can('label')   ? ( $node->label // '' ) : '';
             my ( $lw, $lh ) = $driver && $driver->can('measure_text') ? $driver->measure_text($label) : ( length($label) * 8, 16 );
             my ( $max_w, $h ) = ( 0, $pad * 2 + 16 );
             for my $i ( 0 .. $#$children ) {
@@ -168,7 +160,6 @@ class Uji::Layout v0.0.1 {
             $max_w = $lw + 32 if $max_w < $lw + 32;
             return ( $max_w + ( $pad * 2 ), $h );
         }
-
         if ( $t eq 'list_view' ) {
             my $total_w = 0;
             for my $col ( @{ $node->columns // [] } ) {
@@ -179,9 +170,24 @@ class Uji::Layout v0.0.1 {
             my $h = $node->h || 220;
             return ( $total_w, $h );
         }
-
+        if ( $t eq 'tree_view' ) {
+            my $nodes = $node->nodes // [];
+            my @stack = map { [ $_, 0 ] } reverse @$nodes;
+            my ( $w, $h ) = ( 240, 0 );
+            while (@stack) {
+                my ( $item, $depth ) = @{ pop @stack };
+                my $label = ref $item eq 'HASH' ? ( $item->{label} // $item->{value} // '' ) : '' . ( $item // '' );
+                my ( $lw, $lh ) = $driver && $driver->can('measure_text') ? $driver->measure_text($label) : ( length($label) * 8, 16 );
+                my $row_w = ( $depth * 20 ) + $lw + 40;
+                $w = $row_w if $row_w > $w;
+                $h += ( $lh > 20 ? $lh : 20 ) + 2;
+                my $kids = ref $item eq 'HASH' ? ( $item->{children} // $item->{nodes} // [] ) : [];
+                push @stack, map { [ $_, $depth + 1 ] } reverse @$kids;
+            }
+            $h = 220 if $h < 220;
+            return ( $w, $node->h || $h );
+        }
         if ( $t eq 'progress_bar' ) { return ( 160, 20 ) }
-
         if ( $t eq 'text' || $t eq 'status_text' ) {
             my $label = '' . ( $node->label // '' );
             my @lines = split /\n/, $label, -1;
@@ -196,34 +202,23 @@ class Uji::Layout v0.0.1 {
             }
             return ( $max_w, $total_h || 16 );
         }
-
-        if ( $t eq 'button' ) {
+        if ( $t eq 'button' || $t eq 'checkbox' || $t eq 'radio' || $t eq 'toggle_switch' || $t eq 'toggle_button' ) {
             my $label = '' . ( $node->label // '' );
             my ( $tw, $th ) = $driver && $driver->can('measure_text') ? $driver->measure_text($label) : ( length($label) * 8, 16 );
-            $tw += 24;
-            $th += 10;
-            $th = 26 if $th < 26;
+            my %default_chrome = (
+                button        => [ 24, 10, 26 ],
+                checkbox      => [ 24, 4,  22 ],
+                radio         => [ 24, 4,  22 ],
+                toggle_switch => [ 34, 10, 0 ],
+                toggle_button => [ 34, 10, 0 ]
+            );
+            my ( $pad_w, $pad_h, $min_h )
+                = $driver && $driver->can('control_chrome') ? $driver->control_chrome($t) : @{ $default_chrome{$t} // [ 0, 0, 0 ] };
+            $tw += $pad_w;
+            $th += $pad_h;
+            $th = $min_h if $min_h && $th < $min_h;
             return ( $tw, $th );
         }
-
-        if ( $t eq 'checkbox' || $t eq 'radio' ) {
-            my $label = '' . ( $node->label // '' );
-            my ( $tw, $th ) = $driver && $driver->can('measure_text') ? $driver->measure_text($label) : ( length($label) * 8, 16 );
-            $tw += 24;
-            $th += 4;
-            # An empty label measures as (0,0); keep room for the native glyph.
-            $th = 22 if $th < 22;
-            return ( $tw, $th );
-        }
-
-        if ( $t eq 'toggle_switch' || $t eq 'toggle_button' ) {
-            my $label = '' . ( $node->label // '' );
-            my ( $tw, $th ) = $driver && $driver->can('measure_text') ? $driver->measure_text($label) : ( length($label) * 8, 16 );
-            $tw += 34;
-            $th += 10;
-            return ( $tw, $th );
-        }
-
         if ( $t eq 'text_input' || $t eq 'password' ) {
             my $val = '' . ( $node->value // '' );
             my $tw  = length $val ? ( $driver && $driver->can('measure_text') ? ( $driver->measure_text($val) )[0] : length($val) * 8 ) : 80;
@@ -236,7 +231,6 @@ class Uji::Layout v0.0.1 {
             }
             return ( $tw < 80 ? 80 : $tw, 24 );
         }
-
         if ( $t eq 'multiline_text' ) {
             my $val = '' . ( $node->value // '' );
             my ( $w, $lines ) = ( 80, ( $val =~ tr/\n// ) + 1 );
@@ -247,7 +241,6 @@ class Uji::Layout v0.0.1 {
             $lines = 3 if $lines < 3;
             return ( ( $w + 16 ) < 80 ? 80 : $w + 16, $lines * 20 );
         }
-
         if ( $t eq 'combo_box' || $t eq 'list_box' ) {
             my $opts = $node->options;
             my $w    = 0;
@@ -263,23 +256,19 @@ class Uji::Layout v0.0.1 {
             my $rows = $node->can('rows') && $node->rows ? $node->rows : $n;
             return ( ( $w + 16 ) < 100 ? 100 : $w + 16, ( $rows * 18 ) + 4 );
         }
-
         if ( $t eq 'spin_box' ) {
             my $val = '' . ( $node->value // '' );
             my $tw  = length $val ? ( $driver && $driver->can('measure_text') ? ( $driver->measure_text($val) )[0] : length($val) * 8 ) : 80;
             $tw += 40;
             return ( $tw < 80 ? 80 : $tw, 24 );
         }
-
         if ( $t eq 'date_picker' ) {
             return ( 140, 24 );
         }
-
         if ( $t eq 'slider' ) {
             my $vert = $node->can('orientation') && ( $node->orientation // '' ) eq 'vertical';
             return $vert ? ( 26, 120 ) : ( 120, 26 );
         }
-
         if ( $t eq 'column' || $t eq 'radio_group' ) {
             my $children = $self->_children_of($node);
             my $pad      = $node->can('padding') ? $node->padding : 0;
@@ -293,7 +282,6 @@ class Uji::Layout v0.0.1 {
             }
             return ( $max_w + ( $pad * 2 ), $h );
         }
-
         if ( $t eq 'row' ) {
             my $children = $self->_children_of($node);
             my $pad      = $node->can('padding') ? $node->padding : 0;
@@ -307,11 +295,9 @@ class Uji::Layout v0.0.1 {
             }
             return ( $w, $max_h + ( $pad * 2 ) );
         }
-
         if ( $t eq 'calendar' ) {
             return ( 232, 200 );
         }
-
         return ( 100, 30 );
     }
 
@@ -338,8 +324,8 @@ class Uji::Layout v0.0.1 {
         }
         else {
             my $is_container = $self->_is_container( $node->type );
-            my ( $nw, $nh )  = $self->_natural($node);
-            my $fw           = $node->fit_policy('w');
+            my ( $nw, $nh ) = $self->_natural($node);
+            my $fw = $node->fit_policy('w');
             $w = $node->w ? $node->w : defined $fw && $fw eq 'content' ? $nw : $avail_w;
             $w = _clamp( $w, $node->min_w, $node->max_w );
             my $fh   = $node->fit_policy('h');
@@ -351,9 +337,7 @@ class Uji::Layout v0.0.1 {
             $h = $node->h ? $node->h : $fill_h ? $avail_h : $nh;
             $h = _clamp( $h, $node->min_h, $node->max_h );
         }
-
         $node->set_bounds( $start_x, $start_y, $w, $h );
-
         if ( $node->type eq 'window' ) {
             $self->compute( $node->child, 0, 0, $w, $h, 'h' ) if $node->child;
         }
@@ -405,6 +389,7 @@ class Uji::Layout v0.0.1 {
         my $ih  = $h - ( $pad * 2 );
         $iw = 0 if $iw < 0;
         $ih = 0 if $ih < 0;
+
         for my $child (@$children) {
             my $cw = $self->_cross_size( $child, 'w', $iw );
             my $ch = $self->_cross_size( $child, 'h', $ih );
@@ -419,13 +404,13 @@ class Uji::Layout v0.0.1 {
     method _layout_group_box ( $node, $x, $y, $w, $h ) {
         my $children = $self->_children_of($node);
         return unless @$children;
-        my $pad        = $node->can('padding') ? $node->padding : 0;
-        my $spc        = $node->can('spacing') ? $node->spacing : 0;
-        my $top        = $pad + 12;
-        my $ix         = $x + $pad;
-        my $iy         = $y + $top;
-        my $iw         = $w - ( $pad * 2 );
-        my $ih         = $h - $top - $pad;
+        my $pad = $node->can('padding') ? $node->padding : 0;
+        my $spc = $node->can('spacing') ? $node->spacing : 0;
+        my $top = $pad + 12;
+        my $ix  = $x + $pad;
+        my $iy  = $y + $top;
+        my $iw  = $w - ( $pad * 2 );
+        my $ih  = $h - $top - $pad;
         $iw = 0 if $iw < 0;
         $ih = 0 if $ih < 0;
         my $main_avail = $ih - ( ( @$children - 1 ) * $spc );
@@ -438,7 +423,7 @@ class Uji::Layout v0.0.1 {
             $nat{ $child->id } = [ $nw, $nh ];
             my $expl = $child->h;
             $explicit{ $child->id } = $expl;
-            my $flex   = $child->flex // 0;
+            my $flex = $child->flex // 0;
             if ( $flex > 0 ) {
                 $flex_w{ $child->id }   = $flex;
                 $flex_min{ $child->id } = $child->min_h || undef;
@@ -453,6 +438,7 @@ class Uji::Layout v0.0.1 {
                 0;
             $fill{ $child->id } = $fillc;
             if ( $flex > 0 ) {
+
                 # handled by _distribute_flex below
             }
             elsif ($expl)  { $used_fixed += $expl; }
@@ -462,7 +448,7 @@ class Uji::Layout v0.0.1 {
         my $remain = $main_avail - $used_fixed;
         $remain = 0 if $remain < 0;
         my $flex_alloc = _distribute_flex( \%flex_w, \%flex_min, \%flex_max, $remain );
-        my $cy = $iy;
+        my $cy         = $iy;
         for my $child (@$children) {
             my $flex  = $child->flex // 0;
             my $fillc = $fill{ $child->id };
@@ -499,9 +485,9 @@ class Uji::Layout v0.0.1 {
                 my $hi   = $maxes->{$id};
                 if ( $want < $lo || ( defined $hi && $want > $hi ) ) {
                     my $size = $want < $lo ? $lo : $hi;
-                    $alloc{$id}   = $size;
-                    $remaining   -= $size;
-                    $remaining    = 0 if $remaining < 0;
+                    $alloc{$id} = $size;
+                    $remaining -= $size;
+                    $remaining = 0 if $remaining < 0;
                     delete $active{$id};
                     $pinned = 1;
                     last;
@@ -512,7 +498,7 @@ class Uji::Layout v0.0.1 {
         if (%active) {
             my $tw = 0;
             $tw += $weights->{$_} for keys %active;
-            if ($tw > 0) {
+            if ( $tw > 0 ) {
                 for my $id ( keys %active ) {
                     $alloc{$id} = int( $remaining * $weights->{$id} / $tw );
                 }
@@ -524,12 +510,12 @@ class Uji::Layout v0.0.1 {
     method _layout_flex ( $container, $dir, $x, $y, $w, $h ) {
         my $children = $self->_children_of($container);
         return unless @$children;
-        my $pad        = $container->can('padding') ? $container->padding : 0;
-        my $spc        = $container->can('spacing') ? $container->spacing : 0;
-        my $inner_x    = $x + $pad;
-        my $inner_y    = $y + $pad;
-        my $inner_w    = $w - ( $pad * 2 );
-        my $inner_h    = $h - ( $pad * 2 );
+        my $pad     = $container->can('padding') ? $container->padding : 0;
+        my $spc     = $container->can('spacing') ? $container->spacing : 0;
+        my $inner_x = $x + $pad;
+        my $inner_y = $y + $pad;
+        my $inner_w = $w - ( $pad * 2 );
+        my $inner_h = $h - ( $pad * 2 );
         $inner_w = 0 if $inner_w < 0;
         $inner_h = 0 if $inner_h < 0;
         my $is_col     = ( $dir eq 'vertical' );
@@ -546,7 +532,7 @@ class Uji::Layout v0.0.1 {
             $nat{ $child->id } = [ $nw, $nh ];
             my $expl = $is_col ? $child->h : $child->w;
             $explicit{ $child->id } = $expl;
-            my $flex   = $child->flex // 0;
+            my $flex = $child->flex // 0;
             if ( $flex > 0 ) {
                 my $lo = $is_col ? $child->min_h : $child->min_w;
                 my $hi = $is_col ? $child->max_h : $child->max_w;
@@ -576,8 +562,9 @@ class Uji::Layout v0.0.1 {
         $remain      = 0 if $remain < 0;
         $fill_budget = 0 if $fill_budget < 0;
         my $flex_alloc = _distribute_flex( \%flex_w, \%flex_min, \%flex_max, $remain );
-        my $cx = $inner_x;
-        my $cy = $inner_y;
+        my $cx         = $inner_x;
+        my $cy         = $inner_y;
+
         for my $child (@$children) {
             my $flex  = $child->flex // 0;
             my $fillc = $fill{ $child->id };
@@ -623,35 +610,32 @@ class Uji::Layout v0.0.1 {
         my $bar      = $node->can('splitter_size') ? ( $node->splitter_size // 6 ) : 6;
         my $first    = $children->[0];
         my $second   = $children->[1];
-
         if ($vertical) {
             my $total = $h - $bar;
             $total = 0 if $total < 0;
             my $first_h = int( $total * ( $node->can('split') ? ( $node->split // 0.5 ) : 0.5 ) );
-            $first_h = $node->min_first if $node->can('min_first') && $node->min_first && $first_h < $node->min_first;
-            $first_h = $total - $node->min_second
-                if $node->can('min_second') && $node->min_second && ( $total - $first_h ) < $node->min_second;
-            $first_h = 0       if $first_h < 0;
-            $first_h = $total  if $first_h > $total;
+            $first_h = $node->min_first           if $node->can('min_first')  && $node->min_first  && $first_h < $node->min_first;
+            $first_h = $total - $node->min_second if $node->can('min_second') && $node->min_second && ( $total - $first_h ) < $node->min_second;
+            $first_h = 0                          if $first_h < 0;
+            $first_h = $total                     if $first_h > $total;
             my $second_h = $total - $first_h;
             $second_h = 0 if $second_h < 0;
             $node->set_bar_bounds( $x, $y + $first_h, $w, $bar ) if $node->can('set_bar_bounds');
-            $self->compute( $first, $x, $y, $w, $first_h, 'h' ) if $first;
+            $self->compute( $first,  $x, $y,                   $w, $first_h,  'h' ) if $first;
             $self->compute( $second, $x, $y + $first_h + $bar, $w, $second_h, 'h' ) if $second;
         }
         else {
             my $total = $w - $bar;
             $total = 0 if $total < 0;
             my $first_w = int( $total * ( $node->can('split') ? ( $node->split // 0.5 ) : 0.5 ) );
-            $first_w = $node->min_first if $node->can('min_first') && $node->min_first && $first_w < $node->min_first;
-            $first_w = $total - $node->min_second
-                if $node->can('min_second') && $node->min_second && ( $total - $first_w ) < $node->min_second;
-            $first_w = 0      if $first_w < 0;
-            $first_w = $total if $first_w > $total;
+            $first_w = $node->min_first           if $node->can('min_first')  && $node->min_first  && $first_w < $node->min_first;
+            $first_w = $total - $node->min_second if $node->can('min_second') && $node->min_second && ( $total - $first_w ) < $node->min_second;
+            $first_w = 0                          if $first_w < 0;
+            $first_w = $total                     if $first_w > $total;
             my $second_w = $total - $first_w;
             $second_w = 0 if $second_w < 0;
             $node->set_bar_bounds( $x + $first_w, $y, $bar, $h ) if $node->can('set_bar_bounds');
-            $self->compute( $first, $x, $y, $first_w, $h, 'w' ) if $first;
+            $self->compute( $first,  $x,                   $y, $first_w,  $h, 'w' ) if $first;
             $self->compute( $second, $x + $first_w + $bar, $y, $second_w, $h, 'w' ) if $second;
         }
     }

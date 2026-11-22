@@ -16,25 +16,51 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
     field $on_resize        : reader(_get_resize_handler)        = undef;
     field $on_modal_pump    : reader(_get_modal_pump)            = undef;
     field $on_close_request : reader(_get_close_request_handler) = undef;
-    field $focus_last                               = 0;
+    field $focus_last = 0;
     field $suppress_events : reader(_is_suppressed) = 0;
     field $gui_font;
-    field $dragging_splitter   = undef;    # { record => $rec, start_pt => [x, y], orig_ratio => 0.5 }
-    field $active_inplace_edit = undef;    # { hwnd, edit_hwnd, row_idx, col_id, orig_wndproc }
-    field $cmd_counter   = 0x4000;
-    field $cid_counter   = 0;              # next native control id for string node ids
-    field $cid_to_id     = {};             # native control id => vnode id
-    field $menu_cmds     = {};             # command id => { win_id => ..., item => ... }
-    field $modal_timer   = 0;
-    field $gdi_started   = 0;
-    field $gdi_token     = 0;
-    field $canvas_class  = 'UjiCanvasClass';
-    field $dpi           : param = undef;
-    field $dark_mode     : param = undef;
-    field $surfaces      : reader = {};
+    field $dragging_splitter   = undef;              # { record => $rec, start_pt => [x, y], orig_ratio => 0.5 }
+    field $active_inplace_edit = undef;              # { hwnd, edit_hwnd, row_idx, col_id, orig_wndproc }
+    field $cmd_counter         = 0x4000;
+    field $cid_counter         = 0;                  # next native control id for string node ids
+    field $cid_to_id           = {};                 # native control id => vnode id
+    field $menu_cmds           = {};                 # command id => { win_id => ..., item => ... }
+    field $modal_timer         = 0;
+    field $gdi_started         = 0;
+    field $gdi_token           = 0;
+    field $canvas_class        = 'UjiCanvasClass';
+    field $dpi             : param  = undef;
+    field $dark_mode       : param  = undef;
+    field $surfaces        : reader = {};
     field $surface_by_hwnd : reader = {};
-    my $dpi_aware  = 0;
-    my $dpi_detect = undef;
+
+    # Behaviours this backend actually implements. Reserved capabilities
+    # (image, status_bar, toolbar) stay off until the widgets land.
+    my %IMPLEMENTED_CAPABILITIES = map { $_ => 1 } qw[
+        windows
+        native_menus
+        context_menus
+        native_dialogs
+        modal_pump
+        text_measure
+        native_scrollbars
+        canvas
+        pointer_events
+        virtual_rows
+        cell_editing
+        row_checkboxes
+        column_reorder
+        gridlines
+        dark_mode
+        dpi_scaling
+        tree_view
+    ];
+
+    method capabilities () {
+        return { %{ Uji::Driver::base_capabilities() }, %IMPLEMENTED_CAPABILITIES };
+    }
+    my $dpi_aware   = 0;
+    my $dpi_detect  = undef;
     my $dark_detect = undef;
     ADJUST {
         $registry = {};
@@ -56,29 +82,29 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
         affix 'user32', 'RegisterClassExW', [ Pointer [ WNDCLASSEXW() ] ] => UShort;
         affix 'user32', 'CreateWindowExW',
             [ ULong, WString, WString, ULong, Int, Int, Int, Int, Pointer [Void], Size_t, Pointer [Void], Pointer [Void] ] => SSize_t;
-        affix 'user32', 'DestroyWindow',    [ Pointer [Void] ]                                           => Int;
-        affix 'user32', 'ShowWindow',       [ Pointer [Void], Int ]                                      => Int;
-        affix 'user32', 'SetWindowTextW',   [ Pointer [Void], WString ]                                  => Int;
-        affix 'user32', 'EnableWindow',     [ Pointer [Void], Int ]                                      => Int;
-        affix 'user32', 'SetFocus',         [ Pointer [Void] ]                                           => Pointer [Void];
-        affix 'user32', 'SetWindowPos',     [ Pointer [Void], Pointer [Void], Int, Int, Int, Int, UInt ] => Int;
-        affix 'user32', 'DefWindowProcW',   [ Pointer [Void], UInt, Size_t, SSize_t ]                    => SSize_t;
-        affix 'user32', 'PeekMessageW',     [ Pointer [Void], Pointer [Void], UInt, UInt, UInt ]         => Int;
-        affix 'user32', 'TranslateMessage', [ Pointer [Void] ]                                           => Int;
-        affix 'user32', 'DispatchMessageW', [ Pointer [Void] ]                                           => SSize_t;
-        affix 'user32', 'UpdateWindow',     [ Pointer [Void] ]                                           => Int;
-        affix 'user32', 'InvalidateRect',   [ Pointer [Void], Pointer [Void], Int ]                      => Int;
-        affix 'user32', 'LoadCursorW',      [ Pointer [Void], Size_t ]                                   => Pointer [Void];
-        affix 'user32', 'GetSystemMetrics', [Int]                                                        => Int;
-        affix 'user32', 'SendMessageW',     [ Pointer [Void], UInt, Size_t, SSize_t ]                    => SSize_t;
-        affix 'user32', 'GetWindowLongW',   [ Pointer [Void], Int ]                                      => Int;
-        affix 'user32', 'SetWindowLongW',   [ Pointer [Void], Int, Int ]                                 => Int;
-        affix 'user32', 'GetClassNameW',    [ Pointer [Void], Pointer [Void], Int ]                      => Int;
-        affix 'user32', 'SetProcessDPIAware',            []                                              => Int;
-        affix 'user32', 'SetProcessDpiAwarenessContext', [Size_t]                                        => Int;
-        affix 'user32', 'SetTimer',        [ Pointer [Void], Size_t, UInt, Pointer [Void] ]              => Size_t;
-        affix 'user32', 'KillTimer',       [ Pointer [Void], Size_t ]                                   => Int;
-        affix 'user32', 'GetKeyState',     [Int]                                                        => Short;
+        affix 'user32', 'DestroyWindow',                 [ Pointer [Void] ]                                           => Int;
+        affix 'user32', 'ShowWindow',                    [ Pointer [Void], Int ]                                      => Int;
+        affix 'user32', 'SetWindowTextW',                [ Pointer [Void], WString ]                                  => Int;
+        affix 'user32', 'EnableWindow',                  [ Pointer [Void], Int ]                                      => Int;
+        affix 'user32', 'SetFocus',                      [ Pointer [Void] ]                                           => Pointer [Void];
+        affix 'user32', 'SetWindowPos',                  [ Pointer [Void], Pointer [Void], Int, Int, Int, Int, UInt ] => Int;
+        affix 'user32', 'DefWindowProcW',                [ Pointer [Void], UInt, Size_t, SSize_t ]                    => SSize_t;
+        affix 'user32', 'PeekMessageW',                  [ Pointer [Void], Pointer [Void], UInt, UInt, UInt ]         => Int;
+        affix 'user32', 'TranslateMessage',              [ Pointer [Void] ]                                           => Int;
+        affix 'user32', 'DispatchMessageW',              [ Pointer [Void] ]                                           => SSize_t;
+        affix 'user32', 'UpdateWindow',                  [ Pointer [Void] ]                                           => Int;
+        affix 'user32', 'InvalidateRect',                [ Pointer [Void], Pointer [Void], Int ]                      => Int;
+        affix 'user32', 'LoadCursorW',                   [ Pointer [Void], Size_t ]                                   => Pointer [Void];
+        affix 'user32', 'GetSystemMetrics',              [Int]                                                        => Int;
+        affix 'user32', 'SendMessageW',                  [ Pointer [Void], UInt, Size_t, SSize_t ]                    => SSize_t;
+        affix 'user32', 'GetWindowLongW',                [ Pointer [Void], Int ]                                      => Int;
+        affix 'user32', 'SetWindowLongW',                [ Pointer [Void], Int, Int ]                                 => Int;
+        affix 'user32', 'GetClassNameW',                 [ Pointer [Void], Pointer [Void], Int ]                      => Int;
+        affix 'user32', 'SetProcessDPIAware',            []                                                           => Int;
+        affix 'user32', 'SetProcessDpiAwarenessContext', [Size_t]                                                     => Int;
+        affix 'user32', 'SetTimer',                      [ Pointer [Void], Size_t, UInt, Pointer [Void] ]             => Size_t;
+        affix 'user32', 'KillTimer',                     [ Pointer [Void], Size_t ]                                   => Int;
+        affix 'user32', 'GetKeyState',                   [Int]                                                        => Short;
 
         # Atomic multi-window positioning & redrawing
         affix 'user32', 'BeginDeferWindowPos', [Int]                                                                        => Pointer [Void];
@@ -90,13 +116,13 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
         affix 'user32', [ 'SendMessageW', 'SendMessageWStr' ], [ Pointer [Void], UInt, Size_t, WString ] => SSize_t;
 
         # Menus (HMENU is passed as an integer sized value, matching the test harness)
-        affix 'user32', 'CreateMenu',       []                                                            => Size_t;
-        affix 'user32', 'CreatePopupMenu',  []                                                            => Size_t;
-        affix 'user32', 'AppendMenuW',      [ Size_t, ULong, Size_t, WString ]                           => Int;
-        affix 'user32', 'SetMenu',          [ Pointer [Void], Size_t ]                                   => Int;
-        affix 'user32', 'DrawMenuBar',      [ Pointer [Void] ]                                           => Int;
-        affix 'user32', 'DestroyMenu',      [ Size_t ]                                                   => Int;
-        affix 'user32', 'TrackPopupMenuEx', [ Size_t, UInt, Int, Int, Pointer [Void], Pointer [Void] ]   => Int;
+        affix 'user32', 'CreateMenu',       []                                                         => Size_t;
+        affix 'user32', 'CreatePopupMenu',  []                                                         => Size_t;
+        affix 'user32', 'AppendMenuW',      [ Size_t, ULong, Size_t, WString ]                         => Int;
+        affix 'user32', 'SetMenu',          [ Pointer [Void], Size_t ]                                 => Int;
+        affix 'user32', 'DrawMenuBar',      [ Pointer [Void] ]                                         => Int;
+        affix 'user32', 'DestroyMenu',      [Size_t]                                                   => Int;
+        affix 'user32', 'TrackPopupMenuEx', [ Size_t, UInt, Int, Int, Pointer [Void], Pointer [Void] ] => Int;
 
         # Dialogs
         affix 'user32', 'MessageBoxW', [ Pointer [Void], WString, WString, UInt ] => Int;
@@ -181,7 +207,7 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
         affix 'user32', 'GetCursorPos',   [ Pointer [ POINT() ] ]                                => Int;
         affix 'user32', 'ScreenToClient', [ Pointer [Void], Pointer [ POINT() ] ]                => Int;
         affix 'user32', 'FillRect',       [ Pointer [Void], Pointer [ RECT() ], Pointer [Void] ] => Int;
-        affix 'user32', 'GetWindow',      [ Pointer [Void], UInt ]                              => Pointer [Void];
+        affix 'user32', 'GetWindow',      [ Pointer [Void], UInt ]                               => Pointer [Void];
         typedef LVCOLUMNW =>
             Struct [ mask => UInt, fmt => Int, cx => Int, pszText => WString, cchTextMax => Int, iSubItem => Int, iImage => Int, iOrder => Int ];
         typedef HDITEMW => Struct [
@@ -208,6 +234,22 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
             iImage     => Int,
             lParam     => SSize_t
         ];
+
+        # Native tree control structures (64-bit layouts are handled by Affix::Struct)
+        typedef TVITEMW => Struct [
+            mask           => UInt,
+            hItem          => Size_t,
+            state          => UInt,
+            stateMask      => UInt,
+            pszText        => Pointer [Void],
+            cchTextMax     => Int,
+            iImage         => Int,
+            iSelectedImage => Int,
+            cChildren      => Int,
+            lParam         => SSize_t
+        ];
+        typedef TVINSERTSTRUCTW => Struct [ hParent => Size_t, hInsertAfter => Size_t, item => TVITEMW() ];
+        typedef NMTREEVIEWW => Struct [ hdr => NMHDR(), action => UInt, itemOld => TVITEMW(), itemNew => TVITEMW(), ptDrag => POINT() ];
         typedef NMLISTVIEW => Struct [
             hdr       => NMHDR(),
             iItem     => Int,
@@ -256,19 +298,19 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
             fIncUpdate  => Int,
             rgbReserved => Array [ UChar, 32 ]
         ];
-        affix 'user32', 'BeginPaint',        [ Pointer [Void], Pointer [Void] ]                          => Pointer [Void];
-        affix 'user32', 'EndPaint',          [ Pointer [Void], Pointer [Void] ]                          => Int;
-        affix 'gdi32',  'GetDeviceCaps',     [ Pointer [Void], Int ]                                    => Int;
-        affix 'gdi32',  'CreateCompatibleDC', [ Pointer [Void] ]                                       => Pointer [Void];
-        affix 'gdi32',  'DeleteDC',          [ Pointer [Void] ]                                        => Int;
-        affix 'gdi32',  'BitBlt',            [ Pointer [Void], Int, Int, Int, Int, Pointer [Void], Int, Int, ULong ] => Int;
-        affix 'gdiplus', 'GdiplusStartup',             [ Pointer [Void], Pointer [Void], Pointer [Void] ] => Int;
-        affix 'gdiplus', 'GdipCreateBitmapFromScan0',  [ Int, Int, Int, Int, Pointer [Void], Pointer [Void] ] => Int;
-        affix 'gdiplus', 'GdipGetImageGraphicsContext', [ Pointer [Void], Pointer [Void] ]               => Int;
-        affix 'gdiplus', 'GdipSetSmoothingMode',       [ Pointer [Void], Int ]                          => Int;
-        affix 'gdiplus', 'GdipCreateHBITMAPFromBitmap', [ Pointer [Void], Pointer [Void], Size_t ]        => Int;
-        affix 'gdiplus', 'GdipDeleteGraphics',         [ Pointer [Void] ]                               => Int;
-        affix 'gdiplus', 'GdipDisposeImage',           [ Pointer [Void] ]                               => Int;
+        affix 'user32',  'BeginPaint',                  [ Pointer [Void], Pointer [Void] ]                                      => Pointer [Void];
+        affix 'user32',  'EndPaint',                    [ Pointer [Void], Pointer [Void] ]                                      => Int;
+        affix 'gdi32',   'GetDeviceCaps',               [ Pointer [Void], Int ]                                                 => Int;
+        affix 'gdi32',   'CreateCompatibleDC',          [ Pointer [Void] ]                                                      => Pointer [Void];
+        affix 'gdi32',   'DeleteDC',                    [ Pointer [Void] ]                                                      => Int;
+        affix 'gdi32',   'BitBlt',                      [ Pointer [Void], Int, Int, Int, Int, Pointer [Void], Int, Int, ULong ] => Int;
+        affix 'gdiplus', 'GdiplusStartup',              [ Pointer [Void], Pointer [Void], Pointer [Void] ]                      => Int;
+        affix 'gdiplus', 'GdipCreateBitmapFromScan0',   [ Int, Int, Int, Int, Pointer [Void], Pointer [Void] ]                  => Int;
+        affix 'gdiplus', 'GdipGetImageGraphicsContext', [ Pointer [Void], Pointer [Void] ]                                      => Int;
+        affix 'gdiplus', 'GdipSetSmoothingMode',        [ Pointer [Void], Int ]                                                 => Int;
+        affix 'gdiplus', 'GdipCreateHBITMAPFromBitmap', [ Pointer [Void], Pointer [Void], Size_t ]                              => Int;
+        affix 'gdiplus', 'GdipDeleteGraphics',          [ Pointer [Void] ]                                                      => Int;
+        affix 'gdiplus', 'GdipDisposeImage',            [ Pointer [Void] ]                                                      => Int;
         typedef NMLVCUSTOMDRAW => Struct [
             hwndFrom    => Pointer [Void],    # offset 0
             idFrom      => Size_t,            # offset 8
@@ -363,7 +405,6 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
                     }
                     return 0;
                 }
-
                 my $record = $self_ref->_get_registry_record($control_id);
                 if ($record) {
                     my $node = $record->{node};
@@ -652,6 +693,18 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
                         $self_ref->channel->put($action_msg) if $action_msg;
                     }
                 }
+                if ( $record && $record->{node}->type eq 'tree_view' && $hdr->{code} == -451 ) {
+                    return 0 if $self_ref->_is_suppressed;                       # TVN_SELCHANGEDW
+                    my $notify = cast( $lparam, NMTREEVIEWW() );
+                    my $slot   = $notify->{itemNew}{lParam};
+                    my $value  = $record->{tree}{slots}[$slot]{value};
+                    my $node   = $record->{node};
+                    if ( defined $value && $node->can('on_select') && $node->on_select ) {
+                        my $action_msg = $node->on_select->($value);
+                        $self_ref->channel->put($action_msg) if $action_msg;
+                    }
+                    return 0;
+                }
             }
             elsif ( $msg == 0x0115 ) {    # WM_VSCROLL -> ScrollView vertical scroll
                 my $record = $self_ref->_get_registry_by_hwnd($hwnd);
@@ -847,10 +900,9 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
                 my $cb   = ( $node && $node->can($name) ) ? $node->$name : undef;
                 return unless $cb;
                 my $action = eval { $cb->( $x, $y, $buttons ) };
-                warn "canvas $name failed: $@" if $@;
+                warn "canvas $name failed: $@"   if $@;
                 $self_ref->channel->put($action) if $action;
             };
-
             if ( $msg == 0x0201 ) {    # WM_LBUTTONDOWN
                 my ( $x, $y ) = $xy->($lparam);
                 SetCapture($hwnd);
@@ -906,10 +958,21 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
         }
         else {
             my %spec = (
-                0x1B => 'esc',       0x0D => 'enter',   0x20 => 'space', 0x09 => 'tab',
-                0x08 => 'backspace', 0x2E => 'delete',  0x2D => 'insert',
-                0x24 => 'home',      0x23 => 'end',     0x21 => 'pgup',  0x22 => 'pgdn',
-                0x25 => 'left',      0x26 => 'up',      0x27 => 'right', 0x28 => 'down'
+                0x1B => 'esc',
+                0x0D => 'enter',
+                0x20 => 'space',
+                0x09 => 'tab',
+                0x08 => 'backspace',
+                0x2E => 'delete',
+                0x2D => 'insert',
+                0x24 => 'home',
+                0x23 => 'end',
+                0x21 => 'pgup',
+                0x22 => 'pgdn',
+                0x25 => 'left',
+                0x26 => 'up',
+                0x27 => 'right',
+                0x28 => 'down'
             );
             $key = $spec{$vk};
         }
@@ -1034,7 +1097,6 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
             $surfaces->{ $node->id }{node} = $node if exists $surfaces->{ $node->id };
         }
     }
-
     method set_resize_handler        ($cb) { $on_resize        = $cb; $self }
     method set_modal_pump            ($cb) { $on_modal_pump    = $cb; $self }
     method set_close_request_handler ($cb) { $on_close_request = $cb; $self }
@@ -1051,8 +1113,8 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
             my ( $iw, $ih ) = $temp_layout->_intrinsic( $vtree->child );
             $req_cw = $vtree->w || ( $iw < 360 ? 360 : $iw );
             $req_ch = $vtree->h || ( $ih < 220 ? 220 : $ih );
-            $req_cw = $iw if $iw > $req_cw;
-            $req_ch = $ih if $ih > $req_ch;
+            $req_cw = $iw           if $iw > $req_cw;
+            $req_ch = $ih           if $ih > $req_ch;
             $req_cw = $vtree->max_w if $vtree->max_w && $req_cw > $vtree->max_w;
             $req_ch = $vtree->max_h if $vtree->max_h && $req_ch > $vtree->max_h;
         }
@@ -1066,10 +1128,10 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
 
         # WS_OVERLAPPEDWINDOW (0x10CF0000); drop WS_THICKFRAME (0x00040000) when not resizable
         my $style = $vtree->resizable ? 0x10CF0000 : 0x10CB0000;
-        my $hwnd
-            = CreateWindowExW( 0, 'UjiWindowClass', $vtree->title, $style, $self->_sx(100), $self->_sy(100), $init_ow, $init_oh, undef, 0, undef, undef );
-        $registry->{ $vtree->id }      = { hwnd => $hwnd, node => $vtree, surface => $surface_id };
-        $surfaces->{$surface_id}       = { hwnd => $hwnd, node => $vtree, records => {} };
+        my $hwnd = CreateWindowExW( 0, 'UjiWindowClass', $vtree->title, $style, $self->_sx(100), $self->_sy(100), $init_ow, $init_oh, undef, 0, undef,
+            undef );
+        $registry->{ $vtree->id }                   = { hwnd => $hwnd, node => $vtree, surface => $surface_id };
+        $surfaces->{$surface_id}                    = { hwnd => $hwnd, node => $vtree, records => {} };
         $surface_by_hwnd->{ Affix::address($hwnd) } = $surface_id;
         $main_hwnd //= $hwnd;
 
@@ -1126,8 +1188,8 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
     }
 
     method recreate_node ( $old_id, $new_node ) {
-        my $old = $registry->{$old_id} or return;
-        my $parent = $old->{parent_hwnd} // $main_hwnd;
+        my $old     = $registry->{$old_id} or return;
+        my $parent  = $old->{parent_hwnd} // $main_hwnd;
         my $pscroll = $old->{parent_scroll_id};
         DestroyWindow( $old->{aux_hwnd} ) if $old->{aux_hwnd};
         DestroyWindow( $old->{hwnd} )     if $old->{hwnd};
@@ -1174,10 +1236,10 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
             my $cmd   = $cmd_counter++;
             my $flags = 0x0000;
             $flags |= 0x0001 unless $it->{enabled} // 1;    # MF_GRAYED
-            $flags |= 0x0008 if $it->{checked};            # MF_CHECKED
+            $flags |= 0x0008 if $it->{checked};             # MF_CHECKED
             AppendMenuW( $hmenu, $flags, $cmd, $label );
             $mrec->{by_cmd}{$cmd} = { id => $it->{id} // $label };
-            $menu_cmds->{$cmd}    = { win_id => $win_id, item => $it };
+            $menu_cmds->{$cmd} = { win_id => $win_id, item => $it };
         }
     }
 
@@ -1249,6 +1311,7 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
                         free($sptr);
                     }
                 }
+
                 # Build a dev-style target hash (column labels -> cell values) for
                 # single-argument callbacks: sub ($target) { ... }
                 my $target;
@@ -1256,7 +1319,7 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
                     my $data = $rows->[ $indices->[0] ];
                     my $cols = $node->columns // [];
                     if ( ref $data eq 'HASH' ) {
-                        $target = { %$data };
+                        $target = {%$data};
                     }
                     elsif ( ref $data eq 'ARRAY' ) {
                         $target = {};
@@ -1268,9 +1331,9 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
                         $target->{index} = $indices->[0];
                     }
                 }
-
                 my @sel_rows = map { ( $_ >= 0 && $_ < @$rows ) ? $rows->[$_] : () } @$indices;
-                my $ok = eval {
+                my $ok       = eval {
+
                     # main style: sub ($indices, $sel_rows) { ... }
                     $cm = $menu_def->( $indices, \@sel_rows );
                     1;
@@ -1278,6 +1341,7 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
                 if ( !$ok ) {
                     my $err = $@;
                     die $err unless $err =~ /Too many arguments/;
+
                     # dev style: sub ($target) { ... }
                     $cm = $menu_def->($target);
                 }
@@ -1289,6 +1353,7 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
         else {
             $cm = $menu_def;
         }
+
         # Descriptor arrayrefs are the native form; legacy Menu/MenuItem node trees are
         # normalised into the same shape so both can share _append_menu_items routing.
         my $items;
@@ -1296,23 +1361,24 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
             $items = $cm;
         }
         elsif ( $cm && $cm->can('items') ) {
-            $items = [ map {
-                my $it = $_;
-                if ( $it->can('type') && $it->type eq 'menu_separator' ) {
-                    { separator => 1 };
-                }
-                elsif ( $it->can('label') ) {
-                    {
-                        label    => $it->label,
-                        id       => $it->id,
-                        checked  => $it->checked,
-                        enabled  => $it->enabled,
-                        shortcut => $it->shortcut,
-                        on_click => $it->on_click,
-                    };
-                }
-                else { () }
-            } @{ $cm->items } ];
+            $items = [
+                map {
+                    my $it = $_;
+                    if ( $it->can('type') && $it->type eq 'menu_separator' ) {
+                        { separator => 1 };
+                    }
+                    elsif ( $it->can('label') ) {
+                        {   label    => $it->label,
+                            id       => $it->id,
+                            checked  => $it->checked,
+                            enabled  => $it->enabled,
+                            shortcut => $it->shortcut,
+                            on_click => $it->on_click
+                        };
+                    }
+                    else { () }
+                } @{ $cm->items }
+            ];
         }
         return unless $items && @$items;
         my $hpopup = CreatePopupMenu();
@@ -1449,12 +1515,10 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
         ReleaseDC( 0, $dc ) if $dc;
         return $dpi_detect = $logp || 96;
     }
-
     method _sx ($v) { return int( $v * $self->_dpi / 96 + 0.5 ) }
     method _sy ($v) { return int( $v * $self->_dpi / 96 + 0.5 ) }
     method _ux ($v) { return int( $v * 96 / $self->_dpi + 0.5 ) }
     method _uy ($v) { return int( $v * 96 / $self->_dpi + 0.5 ) }
-
     method uses_dark_mode () { defined $dark_mode ? $dark_mode : 0 }
 
     method measure_text ( $text, $font_hwnd = $main_hwnd ) {
@@ -1645,6 +1709,7 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
         my $bg   = $node->background // '#F0F0F0';
         my $draw = Uji::Draw::Win32->new( gc => $gc, w => $w, h => $h );
         $draw->clear($bg);
+
         if ( my $cb = $node->on_draw ) {
             $cb->($draw);
         }
@@ -1656,6 +1721,7 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
         free($bmp);
         my $hb = unpack( 'Q<', Affix::raw( $hbm, 8 ) );
         free($hbm);
+
         if ($hb) {
             my $mem = CreateCompatibleDC($hdc);
             my $old = SelectObject( $mem, $hb );
@@ -1681,8 +1747,10 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
         # ScrollView container: sub-window with WS_CLIPCHILDREN
         if ( $vnode->type eq 'scroll_view' ) {
             my $style = 0x52200000 | 0x00800000;    # WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_VSCROLL | WS_BORDER
-            my $hwnd  = CreateWindowExW( 0, 'UjiWindowClass', undef, $style, $vnode->bx, $vnode->by, $vnode->bw, $vnode->bh, $parent_hwnd,
-                $self->_cid_for_node($vnode), undef, undef );
+            my $hwnd
+                = CreateWindowExW( 0, 'UjiWindowClass', undef, $style, $vnode->bx, $vnode->by, $vnode->bw, $vnode->bh, $parent_hwnd,
+                $self->_cid_for_node($vnode),
+                undef, undef );
             $registry->{ $vnode->id } = {
                 hwnd             => $hwnd,
                 node             => $vnode,
@@ -1698,11 +1766,11 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
             return;
         }    # SplitView: splitter bar is a native sub-window that handles drag and cursor changes
         if ( $vnode->type eq 'split_view' ) {
-            my $style    = 0x54000000;        # WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS
-            my $bar_hwnd = CreateWindowExW(
-                0,              'UjiWindowClass', undef,        $style,     $vnode->bar_bx, $vnode->bar_by,
-                $vnode->bar_bw, $vnode->bar_bh,   $parent_hwnd, $self->_cid_for_node($vnode), undef, undef
-            );
+            my $style = 0x54000000;    # WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS
+            my $bar_hwnd
+                = CreateWindowExW( 0, 'UjiWindowClass', undef, $style, $vnode->bar_bx, $vnode->bar_by, $vnode->bar_bw, $vnode->bar_bh, $parent_hwnd,
+                $self->_cid_for_node($vnode),
+                undef, undef );
             $registry->{ $vnode->id } = { hwnd => $bar_hwnd, node => $vnode, parent_hwnd => $parent_hwnd, parent_scroll_id => $parent_scroll_id };
 
             # Mount first and second panes
@@ -1710,6 +1778,7 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
             $self->_mount_node( $vnode->second, $parent_hwnd, $parent_scroll_id ) if $vnode->second;
             return;
         }
+
         # Overlay: all layers share the parent plane; later layers are raised above earlier ones
         if ( $vnode->type eq 'overlay' ) {
             $self->_mount_node( $_, $parent_hwnd, $parent_scroll_id ) for @{ $vnode->children };
@@ -1724,8 +1793,8 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
             $initial_text = $vnode->label // '';
         }
         elsif ( $vnode->type eq 'text' || $vnode->type eq 'status_text' ) {
-            $class        = 'STATIC';
-            $style        = 0x50000000;
+            $class = 'STATIC';
+            $style = 0x50000000;
             my $al = $vnode->can('align') ? ( $vnode->align // 'left' ) : 'left';
             $style |= 0x0001 if $al eq 'center';
             $style |= 0x0002 if $al eq 'right';
@@ -1734,7 +1803,7 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
         elsif ( $vnode->type eq 'separator' ) {
             $class = 'STATIC';
             my $vert = ( $vnode->can('orientation') ? ( $vnode->orientation // 'horizontal' ) : 'horizontal' ) eq 'vertical';
-            $style = 0x50000000 | ( $vert ? 0x0011 : 0x0010 );    # SS_ETCHEDVERT | SS_ETCHEDHORZ
+            $style        = 0x50000000 | ( $vert ? 0x0011 : 0x0010 );    # SS_ETCHEDVERT | SS_ETCHEDHORZ
             $initial_text = '';
         }
         elsif ( $vnode->type eq 'text_input' ) {
@@ -1798,6 +1867,13 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
             $class = 'SysTabControl32';
             $style = 0x54000000;                   # WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS
         }
+        elsif ( $vnode->type eq 'tree_view' ) {
+            $class = 'SysTreeView32';
+
+            # WS_CHILD | WS_VISIBLE | WS_BORDER | WS_CLIPSIBLINGS | TVS_HASBUTTONS |
+            # TVS_HASLINES | TVS_LINESATROOT | TVS_EDITLABELS | TVS_SHOWSELALWAYS
+            $style = 0x54010037;
+        }
         elsif ( $vnode->type eq 'list_view' ) {
             $class = 'SysListView32';
 
@@ -1826,8 +1902,8 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
             }
         }
         my $hwnd
-            = CreateWindowExW( 0, $class, $initial_text, $style, $init_x, $init_y, $vnode->bw, $vnode->bh, $parent_hwnd,
-                $self->_cid_for_node($vnode), undef, undef );
+            = CreateWindowExW( 0, $class, $initial_text, $style, $init_x, $init_y, $vnode->bw, $vnode->bh, $parent_hwnd, $self->_cid_for_node($vnode),
+            undef, undef );
         $registry->{ $vnode->id } = { hwnd => $hwnd, node => $vnode, parent_hwnd => $parent_hwnd, parent_scroll_id => $parent_scroll_id };
         $self->_apply_font($hwnd);
         EnableWindow( $hwnd, $vnode->enabled ? 1 : 0 );
@@ -1865,6 +1941,17 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
         }
         if ( $vnode->type eq 'date_picker' ) {
             $self->_set_date_value( $hwnd, $vnode->value );
+            SetFocus($hwnd) if $vnode->focused;
+        }
+        if ( $vnode->type eq 'tree_view' ) {
+            $registry->{ $vnode->id }{tree} = { slots => [], by_value => {}, by_hitem => {} };
+            $suppress_events = 1;
+            if ( $self->uses_dark_mode ) {
+                SendMessageW( $hwnd, 0x111D, 0, 0x00302D2D );    # TVM_SETBKCOLOR
+                SendMessageW( $hwnd, 0x111E, 0, 0x00E6E6E6 );    # TVM_SETTEXTCOLOR
+            }
+            $self->_populate_tree( $vnode->id );
+            $suppress_events = 0;
             SetFocus($hwnd) if $vnode->focused;
         }
         if ( $vnode->type eq 'list_view' ) {
@@ -1927,9 +2014,11 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
 
         # EDIT: WS_CHILD | WS_VISIBLE | WS_BORDER | ES_AUTOHSCROLL | ES_NUMBER
         my $edit_style = 0x50800080 | 0x2000;
-        my $edit       = CreateWindowExW( 0, 'EDIT', '' . ( $vnode->value // 0 ),
-            $edit_style, $init_x, $init_y, $vnode->bw, $vnode->bh, $parent_hwnd,
-            $self->_cid_for_node($vnode), undef, undef );
+        my $edit       = CreateWindowExW(
+            0,           'EDIT',  '' . ( $vnode->value // 0 ),
+            $edit_style, $init_x, $init_y, $vnode->bw, $vnode->bh, $parent_hwnd, $self->_cid_for_node($vnode),
+            undef,       undef
+        );
 
 # UPDOWN: WS_CHILD | WS_VISIBLE | UDS_ALIGNRIGHT (0x4) | UDS_SETBUDDYINT (0x2) | UDS_AUTOBUDDY (0x10) | UDS_ARROWKEYS (0x20) | UDS_NOTHOUSANDS (0x80) | UDS_HOTTRACK (0x100)
         my $updown_style = 0x500001B6;
@@ -1979,6 +2068,20 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
                     SendMessageW( $record->{hwnd}, 0x1013, $value, 0 );    # LVM_ENSUREVISIBLE
                     RedrawWindow( $record->{hwnd}, undef, undef, 0x0185 );
                 }
+                return;
+            }
+        }
+        elsif ( $prop_name eq 'nodes' ) {
+            if ( $record->{node}->type eq 'tree_view' ) {
+                $suppress_events = 1;
+                $self->_populate_tree($vnode_id);
+                $suppress_events = 0;
+                return;
+            }
+        }
+        elsif ( $prop_name eq 'expanded' ) {
+            if ( $record->{node}->type eq 'tree_view' ) {
+                $self->_apply_tree_expansion($vnode_id);
                 return;
             }
         }
@@ -2063,6 +2166,12 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
             }
         }
         elsif ( $prop_name eq 'value' ) {
+            if ( $record->{node}->type eq 'tree_view' ) {
+                $suppress_events = 1;
+                $self->_select_tree_value( $vnode_id, $value );
+                $suppress_events = 0;
+                return;
+            }
             if ( $record->{node}->type eq 'slider' ) {
                 SendMessageW( $record->{hwnd}, 0x0405, 1, $value );
                 return;
@@ -2234,6 +2343,7 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
         SetWindowPos( $record->{hwnd}, undef, $x, $y, $w, $h, 0x0004 | 0x0100 );
         if ( $record->{node}->type eq 'scroll_view' ) {
             $self->_update_scroll_info($vnode_id);
+
             # RDW_UPDATENOW forces a synchronous repaint of every child; skip it during a
             # splitter drag so the many intermediate layouts are batched by Windows.
             RedrawWindow( $record->{hwnd}, undef, undef, 0x0185 ) unless $dragging_splitter;
@@ -2261,8 +2371,8 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
 
         # MessageBoxW runs its own modal loop. Arm timer ID 1 so WM_TIMER keeps ticking the
         # app's synchronous pump (subscriptions + repaints) while the dialog is up.
-        my $owner             = $main_hwnd // 0;
-        my $prev_modal_timer  = $modal_timer;
+        my $owner            = $main_hwnd // 0;
+        my $prev_modal_timer = $modal_timer;
         if ( $owner && $on_modal_pump ) {
             $modal_timer = 1;
             SetTimer( $owner, 1, 16, undef );
@@ -2288,6 +2398,7 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
     }
 
     method _show_file_dialog ( $args, $is_open ) {
+
         # Native file dialogs block in their own modal loop; keep the app pump alive via timer ID 1.
         my $owner            = $main_hwnd // 0;
         my $prev_modal_timer = $modal_timer;
@@ -2295,7 +2406,6 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
             $modal_timer = 1;
             SetTimer( $owner, 1, 16, undef );
         }
-
         my $buf = malloc( 1024 * sizeof(WChar) );
 
         # Build double-null terminated wide filter string: "Label\0Pattern\0Label2\0Pattern2\0\0"
@@ -2324,7 +2434,7 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
 
         # OFN_EXPLORER (0x00080000) | OFN_FILEMUSTEXIST (0x1000) | OFN_PATHMUSTEXIST (0x800)
         $ofn->{Flags} = $is_open ? ( 0x00080000 | 0x00001000 | 0x00000800 ) : ( 0x00080000 | 0x00000002 );
-        my $ok     = $is_open ? GetOpenFileNameW($ofn_ptr) : GetSaveFileNameW($ofn_ptr);
+        my $ok = $is_open ? GetOpenFileNameW($ofn_ptr) : GetSaveFileNameW($ofn_ptr);
         if ( $owner && $on_modal_pump ) {
             KillTimer( $owner, 1 );
             $modal_timer = $prev_modal_timer;
@@ -2349,6 +2459,7 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
     method _end_splitter_drag () {
         my $parent = ( $dragging_splitter && $dragging_splitter->{record}{parent_hwnd} ) // $main_hwnd;
         $dragging_splitter = undef;
+
         # Repaint everything that was moved with SWP_NOREDRAW during the drag.
         RedrawWindow( $parent, undef, undef, 0x0185 ) if $parent;
     }
@@ -2402,6 +2513,78 @@ class Uji::Driver::Win32 v0.0.1 : isa(Uji::Driver) {
             push @selected, $idx;
         }
         return \@selected;
+    }
+
+    method _populate_tree ($id) {
+        my $rec  = $registry->{$id} or return;
+        my $hwnd = $rec->{hwnd}     or return;
+        my $node = $rec->{node}     or return;
+        my $tree = $rec->{tree} ||= { slots => [], by_value => {}, by_hitem => {} };
+        $tree->{slots}    = [];
+        $tree->{by_value} = {};
+        $tree->{by_hitem} = {};
+        SendMessageW( $hwnd, 0x1101, 1, 0 );    # TVM_DELETEITEM (all)
+        my $insert;
+        $insert = sub ( $items, $parent_hitem ) {
+            for my $item ( @{ $items // [] } ) {
+                my $label = ref $item eq 'HASH' ? ( $item->{label} // $item->{value} // '' )    : '' . ( $item // '' );
+                my $value = ref $item eq 'HASH' ? ( $item->{value} // $label )                  : $label;
+                my $kids  = ref $item eq 'HASH' ? ( $item->{children} // $item->{nodes} // [] ) : [];
+                my $slot  = scalar @{ $tree->{slots} };
+                push @{ $tree->{slots} }, { value => $value, label => $label };
+                $tree->{by_value}{$value} = $slot;
+                my $wide = Encode::encode( 'UTF-16LE', "$label\0" );
+                my $buf  = malloc( length $wide );
+                memcpy( $buf, $wide, length $wide );
+                my $ptr = malloc( sizeof( TVINSERTSTRUCTW() ) );
+                my $ins = cast( $ptr, TVINSERTSTRUCTW() );
+                $ins->{hParent}         = $parent_hitem // 0;
+                $ins->{hInsertAfter}    = 0xFFFF0002;                                  # TVI_LAST
+                $ins->{item}{mask}      = 0x0001 | 0x0004 | 0x0040;                    # TEXT | PARAM | CHILDREN
+                $ins->{item}{pszText}   = $buf;
+                $ins->{item}{cChildren} = @$kids ? 1 : 0;
+                $ins->{item}{lParam}    = $slot;
+                my $hitem = SendMessageW( $hwnd, 0x1132, 0, Affix::address($ptr) );    # TVM_INSERTITEMW
+                free($ptr);
+                free($buf);
+                $tree->{slots}[$slot]{hitem} = $hitem;
+                $tree->{by_hitem}{$hitem} = $slot;
+                $insert->( $kids, $hitem ) if @$kids;
+            }
+        };
+        $insert->( $node->nodes, 0 );
+        $self->_apply_tree_expansion($id);
+        $self->_select_tree_value( $id, $node->value );
+    }
+
+    method _apply_tree_expansion ($id) {
+        my $rec  = $registry->{$id} or return;
+        my $hwnd = $rec->{hwnd}     or return;
+        my $node = $rec->{node}     or return;
+        my $tree = $rec->{tree}     or return;
+        my %want = map { $_ => 1 } @{ $node->expanded // [] };
+        for my $slot ( @{ $tree->{slots} } ) {
+            my $hitem = $slot->{hitem} or next;
+            if ( $want{ $slot->{value} } ) {
+                SendMessageW( $hwnd, 0x1102, 0x0002, $hitem );    # TVM_EXPAND, TVE_EXPAND
+            }
+            else {
+                SendMessageW( $hwnd, 0x1102, 0x0001, $hitem );    # TVM_EXPAND, TVE_COLLAPSE
+            }
+        }
+    }
+
+    method _select_tree_value ( $id, $value ) {
+        my $rec  = $registry->{$id} or return;
+        my $hwnd = $rec->{hwnd}     or return;
+        my $tree = $rec->{tree}     or return;
+        return unless defined $value;
+        my $slot = $tree->{by_value}{$value};
+        return unless defined $slot;
+        my $hitem = $tree->{slots}[$slot]{hitem};
+        return unless $hitem;
+        SendMessageW( $hwnd, 0x110B, 0x0009, $hitem );    # TVM_SELECTITEM, TVGN_CARET
+        SendMessageW( $hwnd, 0x1114, 0,      $hitem );    # TVM_ENSUREVISIBLE
     }
 
     method _populate_list_view ( $hwnd, $node ) {

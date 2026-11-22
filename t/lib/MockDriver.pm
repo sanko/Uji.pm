@@ -9,7 +9,7 @@ class MockDriver {
     field $resize    : reader : writer(set_resize_handler);
     field $close_req : writer(set_close_request_handler);
     field $modal     : writer(set_modal_pump);
-    field $dark      : param = 0;    # simulated colour scheme (0 = light, 1 = dark)
+    field $dark      : param  = 0;     # simulated colour scheme (0 = light, 1 = dark)
     field $registry  : reader = {};    # id => { hwnd => id, node => $node }
     field $calls     : reader = [];    # [ $method, @args ]
     field $checks    : reader = {};    # id => checked state (0/1)
@@ -27,17 +27,19 @@ class MockDriver {
     field $win_nodes : reader = {};    # id => window node whose min/max live on the node
 
     #
-    method poll_events      {1}
-    method uses_dark_mode   { $dark ? 1 : 0 }
+    method poll_events    {1}
+    method uses_dark_mode { $dark ? 1 : 0 }
+
     method mount ($t) {
-        $mounted = 1;
-        $vtree   = $t;
+        $mounted               = 1;
+        $vtree                 = $t;
         $sim_size->{ $t->id }  = { cw => 360, ch => 400 };
         $win_nodes->{ $t->id } = $t;
         $t->set_bounds( 0, 0, 360, 400 );
         $mounts->{ $t->id } = 1;
         return 1;
     }
+
     method unmount ($t) {
         $unmounts->{ $t->id } = 1;
         delete $mounts->{ $t->id };
@@ -46,7 +48,7 @@ class MockDriver {
         return 1;
     }
     method mount_children ($t) { $self->_register($t); 1 }
-    method _is_mounted { $mounted ? 1 : 0 }
+    method _is_mounted         { $mounted ? 1 : 0 }
 
     method sync_window_bounds ($t) {
         return 1 unless $mounts->{ $t->id };    # real driver: no surface record for a fresh id
@@ -58,13 +60,11 @@ class MockDriver {
 
     method update_registry ($node) {
         $registry->{ $node->id }{node} = $node if exists $registry->{ $node->id };
-        $win_nodes->{ $node->id } = $node if $node->type eq 'window';
+        $win_nodes->{ $node->id }      = $node if $node->type eq 'window';
         1;
     }
-
-    method _get_registry_record ($id) { $registry->{$id} }
-
-    method _clamp_v ( $v, $min, $max ) { $v = $min if $min && $v < $min; $v = $max if $max && $v > $max; $v }
+    method _get_registry_record ($id)              { $registry->{$id} }
+    method _clamp_v             ( $v, $min, $max ) { $v = $min if $min && $v < $min; $v = $max if $max && $v > $max; $v }
 
     method set_prop ( $vnode_id, $prop, $value ) {
         push @{$calls}, [ 'set_prop', $vnode_id, $prop, $value ];
@@ -77,8 +77,8 @@ class MockDriver {
             # Mirror the Win32 branch: clamp the native client rect against the window's own
             # constraints and, when it changes, resize the "frame" live and fire the resize handler
             # (App's _relayout_now on the CURRENT live tree) exactly as WM_SIZE would.
-            my $w = $win_nodes->{$vnode_id} or return 1;
-            my $s = $sim_size->{$vnode_id}  or return 1;
+            my $w  = $win_nodes->{$vnode_id} or return 1;
+            my $s  = $sim_size->{$vnode_id}  or return 1;
             my $cw = $self->_clamp_v( $s->{cw}, $w->min_w, $w->max_w );
             my $ch = $self->_clamp_v( $s->{ch}, $w->min_h, $w->max_h );
             return 1 if $cw == $s->{cw} && $ch == $s->{ch};

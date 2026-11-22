@@ -26,8 +26,8 @@ class Uji::Node::ListView v0.0.1 : isa(Uji::Node) {
 
     # Portable constructor aliases. They mean the same thing as the original
     # fields but describe behaviour rather than a native control feature.
-    field $virtual_rows       : param = 0;
-    field $row_checkboxes     : param = 0;
+    field $virtual_rows        : param = 0;
+    field $row_checkboxes      : param = 0;
     field $can_reorder_columns : param = undef;
     field $can_select_multiple : param = undef;
     ADJUST {
@@ -51,10 +51,10 @@ class Uji::Node::ListView v0.0.1 : isa(Uji::Node) {
     }
 
     # Platform-neutral aliases for behaviour that drivers implement differently.
-    method virtual_rows ()   { $virtual }
-    method row_checkboxes () { $checkboxes }
-    method can_reorder_columns () { $column_reorder }
-    method can_select_multiple () { $multiselect }
-    sub _type {'list_view'}
+    method virtual_rows ()        {$virtual}
+    method row_checkboxes ()      {$checkboxes}
+    method can_reorder_columns () {$column_reorder}
+    method can_select_multiple () {$multiselect}
+    sub _type                     {'list_view'}
 };
 1;

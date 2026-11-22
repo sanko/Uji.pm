@@ -69,7 +69,7 @@ A static hashref is sent verbatim into the update loop; it is the message C<upda
 'INCREMENT' >>. A callback is invoked at click time and its return value (a message hashref, or C<undef> to ignore the
 click) is sent instead. The callback form is handy when the message depends on data available only at click time.
 
-Use one form per button; both are dispatched the same way by the Win32 driver (the callback is called, the hashref is
+Use one form per button; both are dispatched the same way by the active driver (the callback is called, the hashref is
 sent as-is).
 
 =head3 Inherited Parameters
@@ -80,8 +80,8 @@ C<Uji::Node::Button> inherits the common parameters from L<Uji::Node|Uji::Node/C
 
 =item C<id>
 
-A stable identifier (auto-generated 101, 102, ...). The reconciler preserves a button's native handle across re-renders
-by transferring ids.
+A stable identifier (auto-generated 101, 102, ...). The reconciler preserves a button's backing control across
+re-renders by transferring ids.
 
 =item C<flex>
 
@@ -122,11 +122,10 @@ Returns the string C<'button'>.
 
 =head1 How it Works
 
-On Win32 the button is created as a child B<BUTTON> control with C<WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON>. A click
-posts C<WM_COMMAND> with the C<BN_CLICKED> notification to the parent window; the platform driver looks the control up
-in its registry by id and C<put>s the L</on_click> message onto the channel. The render fiber drains it, folds it
-through C<update>, re-runs the view, and the reconciler diffs the new tree against the old so a rendered label change,
-position change, or flex change becomes the smallest set of native updates.
+The active driver creates a button-like control and routes activation to the message channel. It looks the control up
+by id and C<put>s the L</on_click> message onto the channel. The render fiber drains it, folds it through C<update>,
+re-runs the view, and the reconciler diffs the new tree against the old so a rendered label, position, or flex change
+becomes the smallest set of control updates.
 
 Nothing about this requires a handle, so a button tested against the mock driver in C<t/lib/MockDriver.pm> exercises
 the same logic as the real driver. See L<Uji|Uji/The Message Round-Trip, Annotated> for the full walk-through.

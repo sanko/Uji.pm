@@ -1,0 +1,67 @@
+=pod
+
+=encoding utf-8
+
+=head1 NAME
+
+Uji::Node::TreeView - a hierarchical tree selection
+
+=head1 SYNOPSIS
+
+    use Uji;
+
+    Uji::tree_view(
+        value     => 'b1',
+        nodes     => [
+            { value => 'a', label => 'Alpha', children => [
+                { value => 'a1', label => 'A-one' },
+                { value => 'a2', label => 'A-two' },
+            ] },
+            { value => 'b', label => 'Bravo', children => [
+                { value => 'b1', label => 'B-one' },
+                { value => 'b2', label => 'B-two' },
+            ] },
+        ],
+        expanded  => ['a'],
+        on_select => sub ($value) { { type => 'SET_BRANCH', value => $value } }
+    );
+
+=head1 DESCRIPTION
+
+C<Uji::tree_view> displays a hierarchy of labelled values and reports the selected value through C<on_select>. On Win32
+the widget is realised as a native C<SysTreeView32>; other drivers currently receive a structural placeholder, so a
+portable application should not depend on native expand/collapse affordances until they are advertised by the driver's
+C<tree_view> capability.
+
+=head2 Fields
+
+=over
+
+=item * C<value> - value of the selected node. The generic C<selected_value> alias is also accepted.
+
+=item * C<nodes> - array of node descriptors. The generic C<items> alias is also accepted.
+
+=item * C<expanded> - values of nodes that should be expanded. The generic C<expanded_values> alias is also accepted.
+
+=item * C<on_select> - called with the selected value when the user changes the selection. The generic C<on_selection> alias is also accepted.
+
+=back
+
+Each node is a hash reference of the form:
+
+    {
+        value    => 'a',       # stable model value (required for selection/expansion)
+        label    => 'Alpha',   # visible text; defaults to value
+        children => [ ... ],   # optional nested nodes
+    }
+
+C<children> can also be spelled C<nodes> for consistency. Nodes are shallowly snapshotted when the descriptor is built,
+so later in-place model changes are still detected by the reconciler.
+
+C<total_node_count> returns the number of nodes in the whole tree.
+
+=head1 SEE ALSO
+
+L<Uji>, L<Uji::Node>, L<Uji::Driver>
+
+=cut

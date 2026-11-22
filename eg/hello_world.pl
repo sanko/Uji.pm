@@ -151,10 +151,13 @@ package main {
                             on_click => { type => 'TOGGLE_LOCK' },
                             tooltip  => 'Toggles enabled on the name box, readonly on the title box, and the slider step'
                         ), (
+                            # NOTE: `topmost` is a no-op on GTK4. GTK4 removed
+                            # gtk_window_set_keep_above() and has no portable
+                            # always-on-top API; this toggle works on Win32 only.
                             Uji::button(
                                 label    => 'Topmost: ' . ( $model->{topmost} ? 'ON' : 'OFF' ),
                                 on_click => { type => 'TOGGLE_TOPMOST' },
-                                tooltip  => 'Keeps this window above all others'
+                                tooltip  => 'Keeps this window above all others (Windows only)'
                             ),
                             Uji::button(
                                 label    => 'Constraints: ' . ( $model->{constrained} ? 'ON' : 'OFF' ),

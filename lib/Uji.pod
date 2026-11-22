@@ -16,14 +16,25 @@ This is the seed of a GUI toolkit.
 
 =head2 Classes
 
+L<Uji::App> runs the message loop, L<Uji::Reconciler> diffs view trees, and L<Uji::Driver> adapts them to a platform.
+L<Uji::Draw> supplies the portable drawing vocabulary used by canvas surfaces.
 
 =head2 Exports
 
-
+C<Uji> exports the node factories (C<window>, C<row>, C<button>, C<tree_view>, C<canvas>, ...), the C<app> constructor,
+and the C<Cmd> helpers. See L<Uji::Node> for the common parameters shared by every widget.
 
 =head1 SEE ALSO
 
-The Win32 SDK (user32.h, gdi32.h)
+=over
+
+=item * L<Uji::Driver> - platform driver interface and capability discovery
+
+=item * L<Uji::Draw> - portable drawing vocabulary and backend contract
+
+=item * L<Uji::Node::TreeView> - hierarchical tree selection widget
+
+=back
 
 =head1 LICENSE
 

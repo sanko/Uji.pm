@@ -20,24 +20,19 @@ subtest 'Uji::Draw exposes a complete platform-neutral vocabulary' => sub {
         my $under = "_$name";
         ok Uji::Draw->can($under), "backend contract defines $under";
     }
-
     my $d = Uji::Draw->new( w => 40, h => 20 );
-    is [ $d->size ], [ 40, 20 ], 'size reports the box';
-
-    is $d->alpha(100), 100, 'alpha setter returns the value';
-    is $d->alpha,       100, 'alpha getter';
-    is $d->_argb('#123456'), 0x64123456, 'current alpha is applied to colours';
-    is $d->_argb('#F00', 255), 0xFFFF0000, 'explicit alpha wins';
-    is $d->alpha(300), 255, 'alpha clamps high';
-    is $d->alpha(-1),    0, 'alpha clamps low';
+    is [ $d->size ],             [ 40, 20 ], 'size reports the box';
+    is $d->alpha(100),           100,        'alpha setter returns the value';
+    is $d->alpha,                100,        'alpha getter';
+    is $d->_argb('#123456'),     0x64123456, 'current alpha is applied to colours';
+    is $d->_argb( '#F00', 255 ), 0xFFFF0000, 'explicit alpha wins';
+    is $d->alpha(300),           255,        'alpha clamps high';
+    is $d->alpha(-1),            0,          'alpha clamps low';
     $d->alpha(255);
-    is $d->_argb('#ABCDEF'), 0xFFABCDEF, 'short/long hex parsing with opaque alpha';
-
+    is $d->_argb('#ABCDEF'),                  0xFFABCDEF, 'short/long hex parsing with opaque alpha';
     is $d->_points( [ [ 1, 2 ], [ 3, 4 ] ] ), [ 1, 2, 3, 4 ], 'point pairs are flattened';
     is $d->_points( 1, 2, 3, 4 ),             [ 1, 2, 3, 4 ], 'flat point list passes through';
-
-    like dies( sub { $d->polygon( [ 1, 2 ] ) } ), qr/must implement _polygon/,
-        'abstract backend dies with a clear message';
+    like dies( sub { $d->polygon( [ 1, 2 ] ) } ), qr/must implement _polygon/, 'abstract backend dies with a clear message';
 };
 
 # ── 2. Driver factory / Cocoa loader ────────────────────────────────────
@@ -46,10 +41,9 @@ subtest 'the driver factory maps platforms to the shipped modules' => sub {
     is Uji::Driver::driver_for('darwin'),  'Uji::Driver::Cocoa', 'macOS maps to Cocoa (not macOS)';
     is Uji::Driver::driver_for('linux'),   'Uji::Driver::GTK4',  'Linux maps to GTK4';
     is Uji::Driver::driver_for('plan9'),   'Uji::Driver::GTK4',  'unknown platforms fall back to GTK4';
-
     my $file = Uji::Driver::driver_for('darwin');
     $file =~ s{::}{/}g;
-    ok eval { require "$file.pm"; 1 }, 'the Cocoa driver file can be loaded';
+    ok eval { require "$file.pm"; 1 },         'the Cocoa driver file can be loaded';
     ok Uji::Driver::Cocoa->isa('Uji::Driver'), 'Cocoa driver inherits the base class';
 };
 
@@ -62,29 +56,24 @@ subtest 'the Win32 draw backend paints every primitive without error' => sub {
 
     # A tiny 2x2 24-bit BMP, wrapped as a data URI (no external fixture needed).
     my $pixels = "\xFF\x00\x00" x 2 . "\0" x 2;
-    $pixels   .= $pixels;
-    my $bmp = 'BM'
-            . pack( 'VvvV', 14 + 40 + 16, 0, 0, 54 )
-            . pack( 'VllvvVVllVV', 40, 2, 2, 1, 24, 0, 16, 0, 0, 0, 0 )
-            . $pixels;
+    $pixels .= $pixels;
+    my $bmp      = 'BM' . pack( 'VvvV', 14 + 40 + 16, 0, 0, 54 ) . pack( 'VllvvVVllVV', 40, 2, 2, 1, 24, 0, 16, 0, 0, 0, 0 ) . $pixels;
     my $data_uri = 'data:image/bmp;base64,' . encode_base64( $bmp, '' );
-
     my @log;
-    my $chan  = Acme::Parataxis::Channel->new( capacity => 1024 );
-    my $drv   = Uji::Driver::Win32->new;
+    my $chan = Acme::Parataxis::Channel->new( capacity => 1024 );
+    my $drv  = Uji::Driver::Win32->new;
     $drv->init($chan);
-
     my $canvas = Uji::canvas(
-        id    => 'draw-smoke',
-        w     => 240,
-        h     => 160,
+        id      => 'draw-smoke',
+        w       => 240,
+        h       => 160,
         on_draw => sub ($d) {
             $d->clear('#101820');
             $d->color('#FF0000');
             $d->width(2);
             $d->line( 0, 0, 239, 159 );
             $d->polyline( [ 10, 10 ], [ 30, 40 ], [ 60, 15 ] );
-            $d->polygon(  [ 80, 10 ], [ 110, 10 ], [ 95, 45 ] );
+            $d->polygon( [ 80, 10 ], [ 110, 10 ], [ 95, 45 ] );
             $d->fill_polygon( [ 120, 10 ], [ 150, 10 ], [ 135, 45 ] );
             $d->rect( 10, 60, 40, 30 );
             $d->fill_rect( 60, 60, 40, 30 );
@@ -101,7 +90,6 @@ subtest 'the Win32 draw backend paints every primitive without error' => sub {
             $d->scale( 1.1, 1.1 );
             $d->fill_rect( 0, 0, 10, 10 );
             $d->restore;
-
             my ( $tw, $th ) = $d->measure_text( 'Hello Uji', size => 14, bold => 1 );
             push @log, [ 'measure', $tw, $th ];
             $d->text( 'Hello Uji', 10, 30, size => 14, color => '#FFFFFF', bold => 1 );
@@ -117,34 +105,24 @@ subtest 'the Win32 draw backend paints every primitive without error' => sub {
             push @log, ['painted'];
         }
     );
-    my $win = Uji::window(
-        id => 'draw-win', title => 'draw', w => 280, h => 200,
-        child => Uji::column( padding => 8, children => [ $canvas ] )
-    );
+    my $win = Uji::window( id => 'draw-win', title => 'draw', w => 280, h => 200, child => Uji::column( padding => 8, children => [$canvas] ) );
     $drv->mount($win);
     my $layout = Uji::Layout->new( driver => $drv );
     $layout->compute( $win, 0, 0, 280, 200 );
     $drv->mount_children($win);
     $chan->get() while $chan->size;
-
     my $rec = $drv->_get_registry_record('draw-smoke');
     ok $rec->{hwnd}, 'canvas mounted';
-
     @log = ();
     Uji::Driver::Win32::InvalidateRect( $rec->{hwnd}, undef, 0 );
     Uji::Driver::Win32::UpdateWindow( $rec->{hwnd} );
     ok grep( { $_->[0] eq 'painted' } @log ), 'on_draw completed all primitives';
-
     my ($measure) = grep { $_->[0] eq 'measure' } @log;
     ok $measure && $measure->[1] > 0 && $measure->[2] > 0, 'measure_text returned positive dimensions';
-
     my ($img) = grep { $_->[0] eq 'image_size' } @log;
     is $img && [ $img->[1], $img->[2] ], [ 0, 0 ], 'missing image reports 0x0';
-
     my ($uri) = grep { $_->[0] eq 'data_uri_size' } @log;
     is $uri && [ $uri->[1], $uri->[2] ], [ 2, 2 ], 'data URI image measured from a temp file';
-
     Uji::Driver::Win32::SendMessageW( $drv->_get_registry_record('draw-win')->{hwnd}, 0x0010, 0, 0 );    # WM_CLOSE
 };
-
 done_testing;

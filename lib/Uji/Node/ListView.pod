@@ -73,7 +73,7 @@ Uji::Node::ListView - Multi-column tabular grid, virtualized dataset, and report
         flex          => 1,
         virtual       => 1,
         row_count     => 100_000_000,
-        scroll_to_row => $model->{jump_target}, # Jump to a specific row natively
+        scroll_to_row => $model->{jump_target}, # Jump to a specific row
         on_row        => sub ($idx) {
             return {
                 id    => $idx + 1,
@@ -92,13 +92,14 @@ Uji::Node::ListView - Multi-column tabular grid, virtualized dataset, and report
 
 =head1 DESCRIPTION
 
-C<Uji::Node::ListView> is a high-performance, multi-column tabular report view. It renders as a native OS table (Win32
-C<SysListView32> in report mode, Cocoa C<NSTableView>, or GTK4 C<GtkColumnView>) and dispatches declarative TEA
-messages on row selection, column sorting, activation (double-click/Enter), checkbox toggling, in-place cell editing,
-and right-click actions.
+C<Uji::Node::ListView> is a high-performance, multi-column tabular report view. The active driver decides how to
+realize the table with the controls available on its platform. The node dispatches declarative TEA messages on row
+selection, column sorting, activation (double-click/Enter), checkbox toggling, in-place cell editing, and context
+actions.
 
-It supports both standard static datasets and B<virtualized mode> (handling datasets of 100,000,000+ rows instantly
-with zero memory overhead) and B<in-place cell editing>.
+It supports both standard static datasets and B<virtual rows> (row data is requested only when needed, so datasets of
+100,000,000+ rows cost no up-front memory) and B<in-place cell editing>. Use L<Uji::Driver/capabilities> to discover
+which optional behaviours a driver implements.
 
 =head1 Constructor
 
@@ -138,9 +139,10 @@ An arrayref of row data. In non-virtual mode, rows are provided as hashrefs or a
 
 =head4 C<virtual>
 
-Boolean (default C<0>). When set to C<1>, enables OS-level virtualized owner-data mode (Win32 C<LVS_OWNERDATA>, Cocoa
-C<NSTableViewDataSource>, GTK4 C<GtkSignalListItemFactory>). The table does not allocate native items for the entire
-dataset upfront; instead, rows are requested on-demand only for visible rows in the viewport.
+Boolean (default C<0>). When true, row data is supplied on demand: the control asks L</on_row> for the rows it needs
+instead of taking every row up front. Use C<row_count> to describe the logical size of the dataset. This is a
+behavioural promise only; drivers choose their own mechanism and advertise support with the C<virtual_rows> capability.
+C<virtual_rows> is a portable alias for this parameter.
 
 =head4 C<row_count>
 
@@ -148,8 +150,8 @@ Integer. Total number of rows in L</virtual> mode. Defaults to C<scalar(@$rows)>
 
 =head4 C<on_row>
 
-A callback C<sub ($row_index) { ... }> invoked in L</virtual> mode when the OS requests row data for visible cells.
-Must return a hashref or arrayref for that row index.
+A callback C<sub ($row_index) { ... }> invoked in L</virtual> mode when the driver needs data for a visible row. Must
+return a hashref or arrayref for that row index.
 
 =head4 C<on_edit>
 
@@ -166,8 +168,8 @@ of integers (e.g. C<[ 0, 2, 5 ]>).
 
 =head4 C<scroll_to_row>
 
-An integer index. If set to a value C<E<gt>= 0>, the native list view will instantly scroll its viewport to ensure the
-target row is visible. Set to C<-1> to allow the user to freely scroll without being snapped back.
+An integer index. If set to a value C<E<gt>= 0>, the control scrolls its viewport to ensure the target row is visible.
+Set to C<-1> to allow the user to scroll freely without being snapped back.
 
 =head4 C<on_select>
 
@@ -187,7 +189,7 @@ Callback fired when a row is double-clicked or activated via the B<Enter> key (o
 
 =head4 C<on_check>
 
-Callback fired when a row's native checkbox is clicked or toggled via the spacebar (requires L</checkboxes>):
+Callback fired when a row checkbox is clicked or toggled via the keyboard (requires L</checkboxes>):
 
     on_check => sub ( $index, $row, $checked ) {
         { type => 'ROW_CHECKED', id => $row->{id}, is_checked => $checked }
@@ -203,7 +205,7 @@ Callback fired when the user clicks a column header:
 
 =head4 C<sort_column>
 
-The column C<id> currently sorted by. Renders the native visual sort arrow glyph on that column header.
+The column C<id> currently sorted by. Renders a sort indicator on that column header.
 
 =head4 C<sort_direction>
 
@@ -211,12 +213,13 @@ C<'asc'> (ascending, default) or C<'desc'> (descending). Renders the sort indica
 
 =head4 C<multiselect>
 
-Boolean (default C<0>). When C<1>, enables native B<Ctrl+Click>, B<Shift+Click> range selection, and B<Ctrl+A>.
+Boolean (default C<0>). When C<1>, enables extended selection: multiple independent rows, B<Shift+Click> ranges, and
+select-all gestures. C<can_select_multiple> is a portable alias for this parameter.
 
 =head4 C<checkboxes>
 
-Boolean (default C<0>). When C<1>, displays native interactive checkboxes in the first column. Works transparently in
-both standard and L</virtual> modes.
+Boolean (default C<0>). When C<1>, displays an interactive checkbox in each row. Works transparently in both standard
+and L</virtual> modes. C<row_checkboxes> is a portable alias for this parameter.
 
 =head4 C<context_menu>
 
@@ -233,6 +236,7 @@ Boolean (default C<1>). Clicking anywhere across a row selects the entire row.
 =head4 C<column_reorder>
 
 Boolean (default C<1>). Allows users to drag and drop column headers to reorder columns on screen.
+C<can_reorder_columns> is a portable alias for this parameter.
 
 =head1 Methods
 
@@ -246,25 +250,29 @@ Returns the total count of rows (either C<row_count> if defined, or C<scalar(@$r
 
 Returns the string C<'list_view'>.
 
-=head1 How it Works
+=head1 Driver Behaviour
+
+A ListView descriptor is platform-neutral. The active driver decides how to render columns, rows, selection, editing,
+and checkboxes. Optional behaviours are advertised through L<Uji::Driver/capabilities>: C<virtual_rows>,
+C<cell_editing>, C<row_checkboxes>, C<column_reorder>, and C<gridlines>.
 
 =over
 
-=item * B<Win32>:
-Created as a C<SysListView32> control with C<LVS_REPORT | LVS_SHOWSELALWAYS | WS_BORDER | WS_CLIPSIBLINGS>.
-In virtual mode, C<LVS_OWNERDATA> (C<0x1000>) is set and rows are sized via C<LVM_SETITEMCOUNT>; data is populated
-lazily on-demand in C<LVN_GETDISPINFOW>. In-place editing queries the cell rectangle via C<LVM_GETSUBITEMRECT> and
-creates a subclassed floating C<EDIT> control that traps Enter and Escape via C<SetWindowSubclass>. Progress bars and
-badges are rendered through GDI in sub-item C<NM_CUSTOMDRAW> passes without child window overhead. Virtual check states
-are processed securely via C<LVHT_ONITEMSTATEICON> hit tests on C<NM_CLICK>.
+=item * B<Virtual rows>:
+When C<virtual> is set, the driver requests row data through C<on_row> only for rows it needs to display. C<row_count>
+describes the logical dataset size; no driver is required to allocate storage for every row.
 
-=item * B<macOS (Cocoa)>:
-Maps to a view-based C<NSTableView> with C<NSTableColumn> headers. Virtual mode uses C<NSTableViewDataSource>. Editable
-columns set C<[cellView.textField setEditable:YES]>.
+=item * B<Selection and sorting>:
+Selection and sort state live in the model. The driver reports user gestures as TEA messages and reflects model changes
+back into the control.
 
-=item * B<Linux (GTK4)>:
-Maps to a C<GtkColumnView> with C<GtkSignalListItemFactory>, which natively virtualizes rows using a C<GListModel>.
-Editable columns bind to C<GtkEditableLabel>.
+=item * B<Editing and checkboxes>:
+Editable columns, checkboxes, and column reordering are hints. A driver that does not advertise the matching capability
+may render them differently or ignore them; callers never need to know the underlying control.
+
+=item * B<Context actions>:
+C<context_menu> may be a static menu or a builder called with the selected indices and rows. Drivers translate the
+platform's context gesture into that callback.
 
 =back
 
@@ -278,7 +286,7 @@ Editable columns bind to C<GtkEditableLabel>.
 
 =item * L<Uji::Node::ListBox> - Single-column simple option list
 
-=item * L<Uji::Node::ScrollView> - Hardware-clipped scrollable container
+=item * L<Uji::Node::ScrollView> - Clipped scrollable container
 
 =item * L<Uji::App>, L<Uji::Reconciler> - The TEA runtime and diffing engine
 
@@ -300,11 +308,8 @@ Sanko Robinson - L<https://github.com/sanko>
 
 =begin stopwords
 
-hashref flex multiselect listview listviews SysListView32 LVS_REPORT LVS_EX_FULLROWSELECT LVS_EX_GRIDLINES
-LVS_EX_DOUBLEBUFFER LVS_EX_HEADERDRAGDROP LVS_EX_CHECKBOXES HDF_SORTUP HDF_SORTDOWN NM_CUSTOMDRAW NM_DBLCLK NM_RETURN
-LVN_ITEMCHANGED LVN_COLUMNCLICK WM_CONTEXTMENU GtkColumnView NSTableView subitem subitems HDITEMW LVS_OWNERDATA
-LVM_SETITEMCOUNT LVN_GETDISPINFOW LVM_GETSUBITEMRECT NMITEMACTIVATE LVM_ENSUREVISIBLE SetWindowSubclass
-LVHT_ONITEMSTATEICON NM_CLICK
+hashref flex multiselect listview listviews subitem subitems viewport on demand checkbox column reorder sort indicator
+context menu
 
 =end stopwords
 

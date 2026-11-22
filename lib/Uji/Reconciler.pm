@@ -76,8 +76,7 @@ class Uji::Reconciler v0.0.1 {    # VDOM diffing and patching engine
         # Calendar is a composed widget: rebuild its row children when the displayed
         # month, selection or bounds change. Children are synthetic native windows so
         # they cannot be patched in place.
-        if ( $old_node->type eq 'calendar' && $new_node->type eq 'calendar' &&
-            $self->_calendar_key($old_node) ne $self->_calendar_key($new_node) ) {
+        if ( $old_node->type eq 'calendar' && $new_node->type eq 'calendar' && $self->_calendar_key($old_node) ne $self->_calendar_key($new_node) ) {
             $self->_destroy_subtree( $_, $driver ) for @{ $old_node->children };
             for my $row ( @{ $new_node->children } ) {
                 $driver->mount_widget( $row, $new_node->id );
@@ -281,6 +280,17 @@ class Uji::Reconciler v0.0.1 {    # VDOM diffing and patching engine
             }
         }
 
+        # TreeView snapshots its hierarchy and expansion list; selection is handled
+        # by the generic value diff above so a selection-only change stays cheap.
+        if ( $new_node->type eq 'tree_view' ) {
+            if ( $self->_tree_nodes_key( $old_node->nodes ) ne $self->_tree_nodes_key( $new_node->nodes ) ) {
+                $driver->set_prop( $new_node->id, 'nodes', $new_node );
+            }
+            if ( $self->_tree_expanded_key( $old_node->expanded ) ne $self->_tree_expanded_key( $new_node->expanded ) ) {
+                $driver->set_prop( $new_node->id, 'expanded', $new_node->expanded );
+            }
+        }
+
         # Window geometry / state (topmost, min/max, minimized, maximized)
         if ( $old_node->can('topmost') && $new_node->can('topmost') ) {
             if ( ( $old_node->topmost // 0 ) != ( $new_node->topmost // 0 ) ) {
@@ -451,6 +461,29 @@ class Uji::Reconciler v0.0.1 {    # VDOM diffing and patching engine
         return 0;
     }
 
+    method _tree_nodes_key ($items) {
+        my $encode = sub ($v) { defined $v ? length($v) . ':' . $v : 'U' };
+        my $walk;
+        $walk = sub ($list) {
+            my @parts;
+            for my $item ( @{ $list // [] } ) {
+                if ( ref $item eq 'HASH' ) {
+                    my $kids = $item->{children} // $item->{nodes} // [];
+                    push @parts, 'N' . $encode->( $item->{value} ) . $encode->( $item->{label} ) . $walk->($kids);
+                }
+                else {
+                    push @parts, 'S' . $encode->($item);
+                }
+            }
+            return '[' . join( ',', @parts ) . ']';
+        };
+        return $walk->($items);
+    }
+
+    method _tree_expanded_key ($expanded) {
+        return join ',', map { defined $_ ? length($_) . ':' . $_ : 'U' } @{ $expanded // [] };
+    }
+
     method _menu_key ($mb) {
         my $s = '';
         my $walk;
@@ -463,7 +496,7 @@ class Uji::Reconciler v0.0.1 {    # VDOM diffing and patching engine
                     ( $it->{separator}       ? '|s'                             : '' ) .
                     ( $it->{checked}         ? '|c'                             : '' ) .
                     ( defined $it->{enabled} ? ( $it->{enabled} ? '|e' : '|d' ) : '' ) .
-                    ( $it->{shortcut}        // '' );
+                    ( $it->{shortcut} // '' );
                 $walk->( $it->{children} ) if $it->{children};
                 $s .= ')';
             }

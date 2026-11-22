@@ -1,6 +1,7 @@
 use v5.40;
 use experimental 'class';
 class Uji::Draw v0.0.1 {
+
     # Platform-neutral 2D drawing surface. Implementations translate this
     # vocabulary to GDI+, Cairo, Quartz, etc. No backend concept appears here.
     field $w : param;    # surface width
@@ -12,10 +13,11 @@ class Uji::Draw v0.0.1 {
     method size () { return ( $w, $h ) }
     method color ( $c = undef ) { $color = $c if defined $c; return $color }
     method width ( $n = undef ) { $width = $n if defined $n; return $width }
+
     method alpha ( $n = undef ) {
         if ( defined $n ) {
-            $n = 0     if $n < 0;
-            $n = 255   if $n > 255;
+            $n     = 0   if $n < 0;
+            $n     = 255 if $n > 255;
             $alpha = int $n;
         }
         return $alpha;
@@ -52,7 +54,6 @@ class Uji::Draw v0.0.1 {
         }
         return \@args;
     }
-
     method clear        ( $hex = undef )                     { $self->_clear( $hex // $color ) }
     method line         ( $x1, $y1, $x2, $y2 )               { $self->_line( $x1, $y1, $x2, $y2 ) }
     method rect         ( $x, $y, $rw, $rh )                 { $self->_rect( $x, $y, $rw, $rh ) }
@@ -63,8 +64,8 @@ class Uji::Draw v0.0.1 {
     method fill_pie     ( $x, $y, $rw, $rh, $start, $sweep ) { $self->_fill_pie( $x, $y, $rw, $rh, $start, $sweep ) }
 
     # Multi-segment and closed shapes.
-    method polyline (@pts) { my $p = $self->_points(@pts); $self->_polyline($p) }
-    method polygon  (@pts) { my $p = $self->_points(@pts); $self->_polygon($p) }
+    method polyline     (@pts) { my $p = $self->_points(@pts); $self->_polyline($p) }
+    method polygon      (@pts) { my $p = $self->_points(@pts); $self->_polygon($p) }
     method fill_polygon (@pts) { my $p = $self->_points(@pts); $self->_fill_polygon($p) }
 
     # Rounded rectangles. Radius is clamped to half the smaller dimension.
@@ -73,15 +74,16 @@ class Uji::Draw v0.0.1 {
         $r //= 8;
         my $max = ( $rw < $rh ? $rw : $rh ) / 2;
         $r = $max if $r > $max;
-        $r = 0     if $r < 0;
+        $r = 0    if $r < 0;
         $self->_rounded_rect( $x, $y, $rw, $rh, $r );
     }
+
     method fill_rounded_rect (@args) {
         my ( $x, $y, $rw, $rh, $r ) = @args;
         $r //= 8;
         my $max = ( $rw < $rh ? $rw : $rh ) / 2;
         $r = $max if $r > $max;
-        $r = 0     if $r < 0;
+        $r = 0    if $r < 0;
         $self->_fill_rounded_rect( $x, $y, $rw, $rh, $r );
     }
 
@@ -116,35 +118,34 @@ class Uji::Draw v0.0.1 {
     }
 
     # Drawing state and transforms (no backend concept exposed).
-    method save ()                { $self->_save }
-    method restore ()             { $self->_restore }
+    method save ()    { $self->_save }
+    method restore () { $self->_restore }
     method translate ( $dx, $dy ) { $self->_translate( $dx, $dy ) }
-    method rotate ($deg)          { $self->_rotate($deg) }
-    method scale ( $sx, $sy )     { $self->_scale( $sx, $sy ) }
-
+    method rotate    ($deg)       { $self->_rotate($deg) }
+    method scale     ( $sx, $sy ) { $self->_scale( $sx, $sy ) }
     method _apply_smoothing () { }
-    method _clear        ($hex)                               { die ref($self) . ' must implement _clear' }
-    method _line         ( $x1, $y1, $x2, $y2 )               { die ref($self) . ' must implement _line' }
-    method _rect         ( $x, $y, $rw, $rh )                 { die ref($self) . ' must implement _rect' }
-    method _fill_rect    ( $x, $y, $rw, $rh )                 { die ref($self) . ' must implement _fill_rect' }
-    method _ellipse      ( $x, $y, $rw, $rh )                 { die ref($self) . ' must implement _ellipse' }
-    method _fill_ellipse ( $x, $y, $rw, $rh )                 { die ref($self) . ' must implement _fill_ellipse' }
-    method _arc          ( $x, $y, $rw, $rh, $start, $sweep ) { die ref($self) . ' must implement _arc' }
-    method _fill_pie     ( $x, $y, $rw, $rh, $start, $sweep ) { die ref($self) . ' must implement _fill_pie' }
-    method _polyline     ($pts)                               { die ref($self) . ' must implement _polyline' }
-    method _polygon      ($pts)                               { die ref($self) . ' must implement _polygon' }
-    method _fill_polygon ($pts)                               { die ref($self) . ' must implement _fill_polygon' }
-    method _rounded_rect ( $x, $y, $rw, $rh, $r )             { die ref($self) . ' must implement _rounded_rect' }
-    method _fill_rounded_rect ( $x, $y, $rw, $rh, $r )        { die ref($self) . ' must implement _fill_rounded_rect' }
-    method _text         ( $str, $x, $y, $opts )              { die ref($self) . ' must implement _text' }
-    method _measure_text ( $str, $opts )                      { die ref($self) . ' must implement _measure_text' }
-    method _image        ( $src, $x, $y, $iw, $ih )           { die ref($self) . ' must implement _image' }
-    method _image_size   ($src)                               { die ref($self) . ' must implement _image_size' }
+    method _clear                ($hex)                                   { die ref($self) . ' must implement _clear' }
+    method _line                 ( $x1, $y1, $x2, $y2 )                   { die ref($self) . ' must implement _line' }
+    method _rect                 ( $x, $y, $rw, $rh )                     { die ref($self) . ' must implement _rect' }
+    method _fill_rect            ( $x, $y, $rw, $rh )                     { die ref($self) . ' must implement _fill_rect' }
+    method _ellipse              ( $x, $y, $rw, $rh )                     { die ref($self) . ' must implement _ellipse' }
+    method _fill_ellipse         ( $x, $y, $rw, $rh )                     { die ref($self) . ' must implement _fill_ellipse' }
+    method _arc                  ( $x, $y, $rw, $rh, $start, $sweep )     { die ref($self) . ' must implement _arc' }
+    method _fill_pie             ( $x, $y, $rw, $rh, $start, $sweep )     { die ref($self) . ' must implement _fill_pie' }
+    method _polyline             ($pts)                                   { die ref($self) . ' must implement _polyline' }
+    method _polygon              ($pts)                                   { die ref($self) . ' must implement _polygon' }
+    method _fill_polygon         ($pts)                                   { die ref($self) . ' must implement _fill_polygon' }
+    method _rounded_rect         ( $x, $y, $rw, $rh, $r )                 { die ref($self) . ' must implement _rounded_rect' }
+    method _fill_rounded_rect    ( $x, $y, $rw, $rh, $r )                 { die ref($self) . ' must implement _fill_rounded_rect' }
+    method _text                 ( $str, $x, $y, $opts )                  { die ref($self) . ' must implement _text' }
+    method _measure_text         ( $str, $opts )                          { die ref($self) . ' must implement _measure_text' }
+    method _image                ( $src, $x, $y, $iw, $ih )               { die ref($self) . ' must implement _image' }
+    method _image_size           ($src)                                   { die ref($self) . ' must implement _image_size' }
     method _fill_linear_gradient ( $x, $y, $rw, $rh, $from, $to, $angle ) { die ref($self) . ' must implement _fill_linear_gradient' }
-    method _save         ()                                   { die ref($self) . ' must implement _save' }
-    method _restore      ()                                   { die ref($self) . ' must implement _restore' }
-    method _translate    ( $dx, $dy )                         { die ref($self) . ' must implement _translate' }
-    method _rotate       ($deg)                               { die ref($self) . ' must implement _rotate' }
-    method _scale        ( $sx, $sy )                         { die ref($self) . ' must implement _scale' }
+    method _save ()    { die ref($self) . ' must implement _save' }
+    method _restore () { die ref($self) . ' must implement _restore' }
+    method _translate ( $dx, $dy ) { die ref($self) . ' must implement _translate' }
+    method _rotate    ($deg)       { die ref($self) . ' must implement _rotate' }
+    method _scale     ( $sx, $sy ) { die ref($self) . ' must implement _scale' }
 };
 1;

@@ -24,13 +24,14 @@ class Uji::Node::MenuBar v0.0.1 : isa(Uji::Node) {
                 next;
             }
             if ( $type eq 'menu_item' ) {
-                push @out, {
+                push @out,
+                    {
                     label    => $node->label // '',
                     id       => $node->id,
-                    checked  => ( $node->can('checked')  ? $node->checked  : 0 ),
+                    checked  => ( $node->can('checked') ? $node->checked : 0 ),
                     shortcut => $node->shortcut,
-                    on_click => $node->on_click,
-                };
+                    on_click => $node->on_click
+                    };
                 next;
             }
             push @out, $node if ref $node eq 'HASH';
@@ -48,8 +49,7 @@ class Uji::Node::MenuBar v0.0.1 : isa(Uji::Node) {
         # Keep scalars, callbacks AND message-descriptor hashes (on_click => { type => ... }),
         # which are the common way editor_menu.pl-style items dispatch actions. Only drop
         # objects/arrayrefs other than children, which are never meaningful menu props.
-        my %c = map { $_ => $it->{$_} }
-            grep { !ref $it->{$_} || ref $it->{$_} eq 'CODE' || ref $it->{$_} eq 'HASH' } keys %$it;
+        my %c = map { $_ => $it->{$_} } grep { !ref $it->{$_} || ref $it->{$_} eq 'CODE' || ref $it->{$_} eq 'HASH' } keys %$it;
         $c{children} = _clone_items( $it->{children} ) if $it->{children};
         return \%c;
     }

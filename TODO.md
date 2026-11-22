@@ -65,7 +65,7 @@ native FFI via Affix. This is a testbed for cooperative fibers via Acme::Paratax
 - [ ] `SearchInput` (Search field with clear affordance and `on_search`)
 - [ ] `Spinner` (Activity indicator, no value)
 - [ ] `StatusBar` (Multi-panel footer bar)
-- [ ] `TreeView` (Hierarchical tree data; `nodes =>`, `on_select`)
+- [x] `TreeView` (Hierarchical tree data; `nodes =>`, `on_select`; native on Win32)
 - [ ] `Toolbar` (Row of icon/text actions)
 - [x] `Menu` / `MenuBar` (Application-level menus, accelerators, context menus)
 - [x] `FileOpenDialog` (`GetOpenFileNameW` as Elm `Cmd`)
@@ -96,7 +96,7 @@ Portable vocabulary defined in `lib/Uji/Draw.pm`; backends implement the `_...` 
 ### Backends
 
 - [x] `Uji::Draw::Win32` (GDI+)
-- [ ] `Uji::Draw::GTK4` (Cairo)
+- [x] `Uji::Draw::GTK4` (Cairo)
 - [ ] `Uji::Draw::Cocoa` (Quartz / Core Graphics)
 
 ## Generic API
@@ -108,9 +108,11 @@ Keep node descriptors behavioural; native concepts belong in drivers only.
 - [x] `Radio::is_group_start` behavioural alias for `first`
 - [x] `ListView` behavioural aliases (`virtual_rows`, `row_checkboxes`, `can_reorder_columns`, `can_select_multiple`)
 - [x] Accept generic constructor aliases: `group_start`, `virtual_rows`, `row_checkboxes`, `can_reorder_columns`, `can_select_multiple`
-- [ ] Audit remaining node fields and POD for native-style names (`WS_*`, `LVS_*`, `HWND`)
-- [ ] Define `TreeView`/`Toolbar` node APIs in behavioural terms (no native flag arguments)
-- [ ] Introduce a driver capability interface so `ListView.virtual` need not imply an owner-data native mode
+- [x] Audit remaining node fields and POD for native-style names (`WS_*`, `LVS_*`, `HWND`)
+- [x] Define `TreeView` node API in behavioural terms (no native flag arguments)
+- [ ] Define `Toolbar` node API in behavioural terms (no native flag arguments)
+- [x] Introduce a driver capability interface so `ListView.virtual` need not imply a native mechanism
+- [x] Declare capabilities per driver (Win32/GTK4 opt in; Cocoa opts into nothing)
 - [ ] Document required vs optional driver capabilities per node type
 
 ## Platform Drivers
@@ -119,7 +121,7 @@ Keep node descriptors behavioural; native concepts belong in drivers only.
 
 - [x] Window class registration & `PeekMessageW` loop
 - [x] Standard controls (`STATIC`, `BUTTON`, `EDIT`, `LISTBOX`, `COMBOBOX`)
-- [x] Common controls (`TRACKBAR`, `UPDOWN`, `DATETIMEPICK`, `PROGRESS`, `TAB`, `LISTVIEW`)
+- [x] Common controls (`TRACKBAR`, `UPDOWN`, `DATETIMEPICK`, `PROGRESS`, `TAB`, `LISTVIEW`, `TREEVIEW`)
 - [x] Dynamic control destruction (`DestroyWindow`)
 - [x] Event routing via `WM_COMMAND` + `WM_NOTIFY` + `WM_HSCROLL` + `WM_VSCROLL` + `WM_CONTEXTMENU`
 - [x] Standard system font application (`DEFAULT_GUI_FONT` via `WM_SETFONT`)
@@ -135,14 +137,19 @@ Keep node descriptors behavioural; native concepts belong in drivers only.
 
 ### Linux (GTK4)
 
-- [ ] Driver skeleton: `init`, `poll_events`, `mount`, `set_prop`, `move_widget`, `destroy_widget`
-- [ ] Affix bindings for `libgtk-4` / `libglib-2.0` and a GObject signal bridge
-- [ ] Top-level window, event loop, and resize/focus/close subscription routing
-- [ ] Intrinsic text measurement (`measure_text`) for layout
-- [ ] Mount all widget types listed above
-- [ ] `Uji::Draw::GTK4` (Cairo) backend
-- [ ] Native menus, context menus, and file/message dialogs
+- [x] Driver skeleton: `init`, `poll_events`, `mount`, `set_prop`, `move_widget`, `destroy_widget`
+- [x] Affix bindings for `libgtk-4` / `libglib-2.0` and a GObject signal bridge
+- [x] Top-level window, event loop, and resize/focus/close subscription routing
+- [x] Intrinsic text measurement (`measure_text`) for layout
+- [x] Common controls: text/password/multiline inputs, slider, checkbox, toggle switch, radio group
+- [x] `list_view` mounted as a `GtkTreeView` with string columns and right-click row hit-testing
+- [ ] Mount remaining widget types (combo/list boxes, tabs, splitters still pending)
+- [x] `Uji::Draw::GTK4` (Cairo) backend
+- [x] Context menus via `GtkPopover` for buttons and list views (static and dynamic descriptors)
+- [x] Native menu bars via `GtkPopoverMenuBar` / `GMenu` with registered `GAction`s
+- [x] File open/save and message dialogs via `GtkFileDialog` / `GtkAlertDialog`
 - [ ] DPI and theme/dark-mode detection
+- [ ] `topmost` window property (GTK4 removed `gtk_window_set_keep_above`; no portable equivalent)
 
 ### macOS (Cocoa)
 
@@ -165,6 +172,8 @@ Keep node descriptors behavioural; native concepts belong in drivers only.
 - [x] Headless tests for the full `Uji::Draw` vocabulary and colour/alpha parsing
 - [x] Win32 smoke test exercising every `Uji::Draw::Win32` primitive on a canvas
 - [x] Driver factory tests for platform detection / `driver_for`
+- [x] Driver capability tests (defaults, stubs, Win32/GTK4 opt-ins, fresh maps)
+- [x] Cairo backend and GTK4 driver smoke tests for the implemented widget slice
 - [ ] POD for `Uji::Draw` primitives and backend contract
 - [x] Drawing demo (`eg/paint.pl`): tools, palette, widths, undo/clear, live repaint
 - [ ] Examples for the remaining widgets

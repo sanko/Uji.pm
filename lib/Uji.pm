@@ -41,6 +41,7 @@ package Uji v0.0.1 {
     use Uji::Node::Tab;
     use Uji::Node::TabPanel;
     use Uji::Node::ListView;
+    use Uji::Node::TreeView;
     use Uji::Node::Overlay;
     use Uji::Node::Canvas;
     use Uji::Node::Calendar;
@@ -66,7 +67,7 @@ package Uji v0.0.1 {
                 message_box file_open_dialog file_save_dialog
                 tab_panel tab
                 split_view
-                list_view overlay canvas
+                list_view tree_view overlay canvas
                 separator status_text calendar
                 ]
         ]
@@ -95,11 +96,12 @@ package Uji v0.0.1 {
     sub tab_panel      (%args)           { Uji::Node::TabPanel->new(%args) }
     sub tab            (%args)           { Uji::Node::Tab->new(%args) }
     sub list_view(%args) { Uji::Node::ListView->new(%args) }
-    sub overlay        (%args)           { Uji::Node::Overlay->new(%args) }
-    sub canvas         (%args)           { Uji::Node::Canvas->new(%args) }
-    sub separator      (%args)           { Uji::Node::Separator->new(%args) }
-    sub status_text    ( $label, %args ) { Uji::Node::StatusText->new( label => $label, %args ) }
-    sub calendar       (%args)           { my $n = Uji::Node::Calendar->new(%args); $n->_build; return $n; }
+    sub tree_view   (%args)           { Uji::Node::TreeView->new(%args) }
+    sub overlay     (%args)           { Uji::Node::Overlay->new(%args) }
+    sub canvas      (%args)           { Uji::Node::Canvas->new(%args) }
+    sub separator   (%args)           { Uji::Node::Separator->new(%args) }
+    sub status_text ( $label, %args ) { Uji::Node::StatusText->new( label => $label, %args ) }
+    sub calendar    (%args)           { my $n = Uji::Node::Calendar->new(%args); $n->_build; return $n; }
 
     sub spacer (%args) {
         $args{flex} //= 1 unless defined $args{w} || defined $args{h};
@@ -108,13 +110,13 @@ package Uji v0.0.1 {
     sub split_view (%args) { Uji::Node::SplitView->new(%args) }
 
     # Subscription primitives (descriptor factories)
-    sub sub_interval         ( $ms, $msg, %args )        { Uji::Sub::sub_interval( $ms, $msg, %args ) }
-    sub sub_on_resize        ( $msg, %args )             { Uji::Sub::sub_on_resize( $msg, %args ) }
-    sub sub_on_focus         ( $msg, %args )             { Uji::Sub::sub_on_focus( $msg, %args ) }
-    sub sub_on_blur          ( $msg, %args )             { Uji::Sub::sub_on_blur( $msg, %args ) }
-    sub sub_on_close_request ( $msg, %args )             { Uji::Sub::sub_on_close_request( $msg, %args ) }
-    sub sub_on_key           ( $chord, $msg, %args )     { Uji::Sub::sub_on_key( $chord, $msg, %args ) }
-    sub sub_on_key_chord     ( $chord, $msg, %args )     { Uji::Sub::sub_on_key_chord( $chord, $msg, %args ) }
+    sub sub_interval         ( $ms, $msg, %args )    { Uji::Sub::sub_interval( $ms, $msg, %args ) }
+    sub sub_on_resize        ( $msg, %args )         { Uji::Sub::sub_on_resize( $msg, %args ) }
+    sub sub_on_focus         ( $msg, %args )         { Uji::Sub::sub_on_focus( $msg, %args ) }
+    sub sub_on_blur          ( $msg, %args )         { Uji::Sub::sub_on_blur( $msg, %args ) }
+    sub sub_on_close_request ( $msg, %args )         { Uji::Sub::sub_on_close_request( $msg, %args ) }
+    sub sub_on_key           ( $chord, $msg, %args ) { Uji::Sub::sub_on_key( $chord, $msg, %args ) }
+    sub sub_on_key_chord     ( $chord, $msg, %args ) { Uji::Sub::sub_on_key_chord( $chord, $msg, %args ) }
 
     # Legacy interval/batch helpers
     sub every ( $ms, $action, %args ) { Uji::Sub::every( $ms, $action, %args ) }

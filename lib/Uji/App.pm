@@ -104,7 +104,7 @@ class Uji::App v0.0.1 {    # The TEA Runtime (Parataxis fibers & message loop)
         $desired = [$desired] if ref $desired eq 'HASH';
         my ( %want, @order );
         for my $sub (@$desired) {
-            next unless ref $sub eq 'HASH' && $sub->{kind};
+            next                               unless ref $sub eq 'HASH' && $sub->{kind};
             $sub = Uji::Sub::_normalize(%$sub) unless $sub->{key};
             next if $want{ $sub->{key} };
             $want{ $sub->{key} } = $sub;

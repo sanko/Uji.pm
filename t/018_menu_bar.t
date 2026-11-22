@@ -30,12 +30,12 @@ my $menubar = Uji::menu_bar(
                 { label     => 'New',  id => 'new' },
                 { label     => 'Open', id => 'open' },
                 { separator => 1 },
-                { label     => 'Exit', id => 'exit', checked => 1 },
-            ],
+                { label     => 'Exit', id => 'exit', checked => 1 }
+            ]
         },
-        { label => 'Edit', children => [ { label => 'Undo', id => 'undo' }, { label => 'Disabled', id => 'dis', enabled => 0 }, ], },
+        { label => 'Edit', children => [ { label => 'Undo', id => 'undo' }, { label => 'Disabled', id => 'dis', enabled => 0 } ] }
     ],
-    on_click => sub ($id) { { type => 'MENU_CLICK', id => $id } },
+    on_click => sub ($id) { { type => 'MENU_CLICK', id => $id } }
 );
 my $label = Uji::text('hi');
 my $col   = Uji::column( padding => 8, children => [$label] );
@@ -100,16 +100,16 @@ ok $wrb->{menu_bar} && $wrb->{menu_bar}{hmenu}, 'window mounted a native menu (H
 #  5. Reconciler rebuilds the menu when items change
 {
     my $recon  = Uji::Reconciler->new;
-    my $old_mb = Uji::menu_bar( items => $menubar->items, on_click => $menubar->on_click, );
+    my $old_mb = Uji::menu_bar( items => $menubar->items, on_click => $menubar->on_click );
     my $old_win
-        = Uji::window( id => $vtree->id, title => $vtree->title, w => $vtree->w, h => $vtree->h, menu_bar => $old_mb, child => $vtree->child, );
+        = Uji::window( id => $vtree->id, title => $vtree->title, w => $vtree->w, h => $vtree->h, menu_bar => $old_mb, child => $vtree->child );
     $old_win->set_id( $vtree->id );
     my $new_mb = Uji::menu_bar(
-        items    => [ { label => 'File', children => [ { label => 'New', id => 'new' }, { label => 'Save', id => 'save' }, ], }, ],
-        on_click => $menubar->on_click,
+        items    => [ { label => 'File', children => [ { label => 'New', id => 'new' }, { label => 'Save', id => 'save' } ] } ],
+        on_click => $menubar->on_click
     );
     my $new_win
-        = Uji::window( id => $vtree->id, title => $vtree->title, w => $vtree->w, h => $vtree->h, menu_bar => $new_mb, child => $vtree->child, );
+        = Uji::window( id => $vtree->id, title => $vtree->title, w => $vtree->w, h => $vtree->h, menu_bar => $new_mb, child => $vtree->child );
     $new_win->set_id( $vtree->id );
     $recon->patch( $old_win, $new_win, $drv );
     my $by_cmd = $wrb->{menu_bar}{by_cmd};
@@ -137,21 +137,22 @@ ok $wrb->{menu_bar} && $wrb->{menu_bar}{hmenu}, 'window mounted a native menu (H
 # the native menu and the checkmark actually lands (GetMenuState reports MF_CHECKED).
 {
     affix 'user32', 'GetMenuState', [ Size_t, UInt, UInt ] => UInt;
-    my $model_items = [
-        { label => 'File', children => [ { label => 'New', id => 'new' }, ], },
-    ];
-    my $mk_win = sub ($m) {
-        my $v
-            = Uji::window( id => $vtree->id, title => $vtree->title, w => $vtree->w, h => $vtree->h,
-                menu_bar => Uji::menu_bar( items => $m, on_click => $menubar->on_click ), child => $vtree->child, );
+    my $model_items = [ { label => 'File', children => [ { label => 'New', id => 'new' } ] } ];
+    my $mk_win      = sub ($m) {
+        my $v = Uji::window(
+            id       => $vtree->id,
+            title    => $vtree->title,
+            w        => $vtree->w,
+            h        => $vtree->h,
+            menu_bar => Uji::menu_bar( items => $m, on_click => $menubar->on_click ),
+            child    => $vtree->child
+        );
         $v->set_id( $vtree->id );
         return $v;
     };
-
-    my $recon2   = Uji::Reconciler->new;
+    my $recon2  = Uji::Reconciler->new;
     my $win_old = $mk_win->($model_items);
     $recon2->patch( $win_old, $win_old, $drv );    # refresh the live menu from snapshot v0 (unchecked)
-
     my $new_cmd;
     {
         my $by_cmd = $wrb->{menu_bar}{by_cmd};
