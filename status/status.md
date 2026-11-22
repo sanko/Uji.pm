@@ -2,14 +2,14 @@
 ### Linux
 | Setup | Toolchain | Perl | Result |
 |:---|:---|:---|:---|
-| ARM [Ubuntu 22.04] (default) | clang | 5.42.0 | :white_check_mark: |
-| ARM [Ubuntu 24.04] (default) | clang | 5.42.0 | :white_check_mark: |
-| ARM [Ubuntu 26.04] (default) | clang | 5.42.0 | :white_check_mark: |
-| RISC-V [Ubuntu 24.04] (default) | gcc | 5.42.0 | :white_check_mark: |
-| Intel [Ubuntu 22.04] (default) | gcc | 5.42.0 | :white_check_mark: |
-| Intel [Ubuntu 24.04] (default) | gcc | 5.42.0 | :white_check_mark: |
-| Intel [Ubuntu 26.04] (default) | gcc | 5.42.0 | :white_check_mark: |
-| Intel [Ubuntu 26.04] (default) | gcc | 5.42.0 | :white_check_mark: |
+| ARM [Ubuntu 22.04] (default) | clang | 5.42.0 | :x: |
+| ARM [Ubuntu 24.04] (default) | clang | 5.42.0 | :x: |
+| ARM [Ubuntu 26.04] (default) | clang | 5.42.0 | :x: |
+| RISC-V [Ubuntu 24.04] (default) | gcc | 5.42.0 | :x: |
+| Intel [Ubuntu 22.04] (default) | gcc | 5.42.0 | :x: |
+| Intel [Ubuntu 24.04] (default) | gcc | 5.42.0 | :x: |
+| Intel [Ubuntu 26.04] (default) | gcc | 5.42.0 | :x: |
+| Intel [Ubuntu 26.04] (default) | gcc | 5.42.0 | :x: |
 ### macOS
 | Setup | Toolchain | Perl | Result |
 |:---|:---|:---|:---|
@@ -28,7 +28,7 @@
 ### OpenBSD
 | Setup | Toolchain | Perl | Result |
 |:---|:---|:---|:---|
-| ARM | gcc | 5.40.1 | :x: |
+| ARM | gcc | 5.42.0 | :white_check_mark: |
 | Intel | gcc | 5.42.0 | :white_check_mark: |
 ### NetBSD
 | Setup | Toolchain | Perl | Result |
