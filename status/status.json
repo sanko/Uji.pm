@@ -15,7 +15,7 @@
 "0d0736d7": {"name": "Intel", "status": "👍🏽 passing"},
 "ec6802e6": {"name": "ARM", "status": "👍🏽 passing"},
 "d3d995b0": {"name": "Intel", "status": "👍🏽 passing"},
-"a3d576dc": {"name": "ARM", "status": "👍🏽 passing"},
+"a3d576dc": {"name": "ARM", "status": "👎🏽 failing"},
 "799ef8a0": {"name": "Intel", "status": "👍🏽 passing"},
 "057bbada": {"name": "Intel", "status": "👍🏽 passing"},
 "af9fb9bc": {"name": "Intel", "status": "👍🏽 passing"},

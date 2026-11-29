@@ -33,7 +33,7 @@
 ### NetBSD
 | Setup | Toolchain | Perl | Result |
 |:---|:---|:---|:---|
-| ARM | gcc | 5.42.0 | :white_check_mark: |
+| ARM | gcc | 5.40.1 | :x: |
 | Intel | gcc | 5.42.0 | :white_check_mark: |
 ### DragonFly BSD
 | Setup | Toolchain | Perl | Result |
